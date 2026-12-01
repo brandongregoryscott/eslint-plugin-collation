@@ -26,6 +26,68 @@ ruleTester.run("preferLodash", preferLodash, {
     invalid: [
         {
             code: codeBlock`
+                declare const value: number | string;
+                const result = typeof value === "number";
+            `,
+            errors: [{ messageId: "preferLodash" }],
+            output: codeBlock`
+                import { isNumber } from "lodash";
+                declare const value: number | string;
+                const result = isNumber(value);
+            `,
+        },
+        {
+            code: codeBlock`
+                import { isString as checkString } from "lodash-es";
+                declare const value: string | boolean;
+                const result = "string" != typeof value;
+            `,
+            errors: [{ messageId: "preferLodash" }],
+            options: [{ methods: ["isString"], module: "lodash-es" }],
+            output: codeBlock`
+                import { isString as checkString } from "lodash-es";
+                declare const value: string | boolean;
+                const result = !checkString(value);
+            `,
+        },
+        {
+            code: codeBlock`
+                declare function read(): boolean | undefined;
+                const result = "boolean" == typeof read();
+            `,
+            errors: [{ messageId: "preferLodash" }],
+            output: codeBlock`
+                import { isBoolean } from "lodash";
+                declare function read(): boolean | undefined;
+                const result = isBoolean(read());
+            `,
+        },
+        {
+            code: 'const result = typeof (async () => {}) !== "function";',
+            errors: [{ messageId: "preferLodash" }],
+            output: codeBlock`
+                import { isFunction } from "lodash";
+                const result = !isFunction(async () => {});
+            `,
+        },
+        {
+            code: codeBlock`
+                declare const value: unknown;
+                typeof value === "number";
+                typeof value === "function";
+                typeof new String("value") === "string";
+                typeof /* preserve this comment */ true === "boolean";
+            `,
+            errors: [
+                { messageId: "preferLodash" },
+                { messageId: "preferLodash" },
+                { messageId: "preferLodash" },
+                { messageId: "preferLodash" },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [1, 2, 3].reduce((total, value) => total + value, 0);
             `,
             errors: [{ messageId: "preferLodash" }],
@@ -971,6 +1033,23 @@ ruleTester.run("preferLodash", preferLodash, {
         })),
     ],
     valid: [
+        {
+            code: codeBlock`
+                declare const value: unknown;
+                typeof value === "number";
+                typeof value === "function";
+                typeof value === "boolean";
+            `,
+            options: [{ methods: ["isString"] }],
+        },
+        codeBlock`
+            declare const value: unknown;
+            typeof value === "object";
+            typeof value === "undefined";
+            typeof value === "constructor";
+            typeof value < "string";
+            typeof optionalGlobal === "function";
+        `,
         codeBlock`
             const result = [1, 2].reduce((total, value) => total + value, 10);
         `,

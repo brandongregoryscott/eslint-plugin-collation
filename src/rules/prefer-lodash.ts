@@ -6,40 +6,42 @@ import { collectionChecks } from "../utils/lodash-collections";
 import { lodashImports } from "../utils/lodash-import";
 import { createRule } from "../utils/rule-utils";
 
-type Method =
-    | "chunk"
-    | "clamp"
-    | "compact"
-    | "groupBy"
-    | "isEmpty"
-    | "sortBy"
-    | "sum"
-    | "sumBy"
-    | "uniq";
+const PREFER_LODASH_METHODS = [
+    "isEmpty",
+    "sortBy",
+    "uniq",
+    "clamp",
+    "compact",
+    "sum",
+    "sumBy",
+    "chunk",
+    "groupBy",
+    "isNumber",
+    "isString",
+    "isFunction",
+    "isBoolean",
+] as const;
+
+type Method = typeof PREFER_LODASH_METHODS[number];
 
 type PreferLodashOptions = {
     methods?: Method[];
     module?: "lodash-es" | "lodash";
 };
 
+const typeGuardMethods = new Map<string, Method>([
+    ["boolean", "isBoolean"],
+    ["function", "isFunction"],
+    ["number", "isNumber"],
+    ["string", "isString"],
+]);
+
 const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
     create(context, [options]) {
         const services = ESLintUtils.getParserServices(context);
         const checker = services.program.getTypeChecker();
         const source = context.sourceCode;
-        const methods = new Set(
-            options.methods ?? [
-                "isEmpty",
-                "sortBy",
-                "uniq",
-                "clamp",
-                "compact",
-                "sum",
-                "sumBy",
-                "chunk",
-                "groupBy",
-            ]
-        );
+        const methods = new Set(options.methods ?? PREFER_LODASH_METHODS);
         const reference = lodashImports(source, options.module ?? "lodash");
 
         function typeOf(node: TSESTree.Node): ts.Type {
@@ -83,8 +85,15 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
                 );
         }
 
+        const boxedPrimitiveReview =
+            " Review boxed values before replacing this typeof check.";
         const reviews: Partial<Record<Method, string>> = {
             clamp: " Review signed-zero behavior before replacing this clamp.",
+            isBoolean: boxedPrimitiveReview,
+            isFunction:
+                " Review function classification and TypeScript narrowing before replacing this typeof check.",
+            isNumber: boxedPrimitiveReview,
+            isString: boxedPrimitiveReview,
             sortBy: " Preserve comparator ordering and mutation when replacing this sort.",
         };
 
@@ -131,6 +140,73 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
                 messageId: "preferLodash",
                 node,
             });
+        }
+
+        const primitiveTypes = [
+            checker.getBigIntType(),
+            checker.getBooleanType(),
+            checker.getESSymbolType(),
+            checker.getNullType(),
+            checker.getNumberType(),
+            checker.getStringType(),
+            checker.getUndefinedType(),
+        ];
+
+        function checkTypeGuard(node: TSESTree.BinaryExpression) {
+            const { operator } = node;
+            const negate = operator === "!==" || operator === "!=";
+
+            if (!negate && operator !== "===" && operator !== "==") {
+                return;
+            }
+
+            const [expression, tag] =
+                node.left.type === "Literal"
+                    ? [node.right, node.left]
+                    : [node.left, node.right];
+
+            if (
+                expression.type !== "UnaryExpression" ||
+                expression.operator !== "typeof" ||
+                tag.type !== "Literal" ||
+                typeof tag.value !== "string"
+            ) {
+                return;
+            }
+
+            const method = typeGuardMethods.get(tag.value);
+
+            if (method == null || !methods.has(method)) {
+                return;
+            }
+
+            const { argument } = expression;
+
+            // Reading an unbound identifier outside typeof would throw.
+            if (
+                argument.type === "Identifier" &&
+                checker.getSymbolAtLocation(
+                    services.esTreeNodeToTSNodeMap.get(argument)
+                ) == null
+            ) {
+                return;
+            }
+
+            const type = typeOf(argument);
+            const primitive = everyType(
+                type,
+                (part) =>
+                    part.flags !== checker.getAnyType().flags &&
+                    primitiveTypes.some((primitive) =>
+                        checker.isTypeAssignableTo(part, primitive)
+                    )
+            );
+            const freshFunction =
+                method === "isFunction" &&
+                (argument.type === "ArrowFunctionExpression" ||
+                    argument.type === "FunctionExpression");
+
+            report(node, method, argument, primitive || freshFunction, negate);
         }
 
         function checkEmpty(node: TSESTree.BinaryExpression) {
@@ -551,24 +627,17 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
 
         return {
             ArrayExpression: checkUniqueArray,
-            BinaryExpression: checkEmpty,
+            BinaryExpression(node) {
+                checkEmpty(node);
+                checkTypeGuard(node);
+            },
             CallExpression: checkCall,
             ForStatement: collections.checkChunk,
         };
     },
     defaultOptions: [
         {
-            methods: [
-                "isEmpty",
-                "sortBy",
-                "uniq",
-                "clamp",
-                "compact",
-                "sum",
-                "sumBy",
-                "chunk",
-                "groupBy",
-            ],
+            methods: [...PREFER_LODASH_METHODS],
             module: "lodash",
         },
     ],
@@ -585,17 +654,7 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
                 properties: {
                     methods: {
                         items: {
-                            enum: [
-                                "isEmpty",
-                                "sortBy",
-                                "uniq",
-                                "clamp",
-                                "compact",
-                                "sum",
-                                "sumBy",
-                                "chunk",
-                                "groupBy",
-                            ],
+                            enum: [...PREFER_LODASH_METHODS],
                             type: "string",
                         },
                         type: "array",
@@ -611,4 +670,4 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
     name: RuleName.PreferLodash,
 });
 
-export { preferLodash };
+export { PREFER_LODASH_METHODS, preferLodash };
