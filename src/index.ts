@@ -8,6 +8,7 @@ import { noDestructuredPropsParameter } from "./rules/no-destructured-props-para
 import { noInlineExport } from "./rules/no-inline-export";
 import { noInlineObjectType } from "./rules/no-inline-object-type";
 import { preferImport } from "./rules/prefer-import";
+import { preferLodash } from "./rules/prefer-lodash";
 import { preferNativePrivateSyntax } from "./rules/prefer-native-private-syntax";
 import { sortDependencyList } from "./rules/sort-dependency-list";
 import { sortExports } from "./rules/sort-exports";
@@ -48,9 +49,32 @@ const strict = {
     },
 };
 
+const preferLodashConfig = {
+    plugins: ["collation"],
+    rules: {
+        "collation/prefer-lodash": [
+            "warn",
+            {
+                methods: [
+                    "isEmpty",
+                    "sortBy",
+                    "uniq",
+                    "clamp",
+                    "compact",
+                    "sum",
+                    "sumBy",
+                    "chunk",
+                    "groupBy",
+                ],
+            },
+        ],
+    },
+};
+
 const configs = {
     "prefer-import.@twilio-paste": preferImportTwilioPaste,
     "prefer-import.lodash": preferImportLodash,
+    "prefer-lodash": preferLodashConfig,
     recommended,
     strict,
 };
@@ -63,6 +87,7 @@ const rules = {
     [RuleName.NoInlineExport]: noInlineExport,
     [RuleName.NoInlineObjectType]: noInlineObjectType,
     [RuleName.PreferImport]: preferImport,
+    [RuleName.PreferLodash]: preferLodash,
     [RuleName.PreferNativePrivateSyntax]: preferNativePrivateSyntax,
     [RuleName.SortDependencyList]: sortDependencyList,
     [RuleName.SortExports]: sortExports,

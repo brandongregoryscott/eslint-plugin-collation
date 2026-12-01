@@ -6,6 +6,7 @@ enum RuleName {
     NoInlineExport = "no-inline-export",
     NoInlineObjectType = "no-inline-object-type",
     PreferImport = "prefer-import",
+    PreferLodash = "prefer-lodash",
     PreferNativePrivateSyntax = "prefer-native-private-syntax",
     SortDependencyList = "sort-dependency-list",
     SortExports = "sort-exports",
