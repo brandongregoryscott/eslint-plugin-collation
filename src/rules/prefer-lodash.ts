@@ -1,9 +1,17 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type ts from "typescript";
 import { ESLintUtils } from "@typescript-eslint/utils";
+import isString from "lodash/isString";
 import { RuleName } from "../enums/rule-name";
 import { collectionChecks } from "../utils/lodash-collections";
 import { lodashImports } from "../utils/lodash-import";
+import {
+    isArrowFunctionExpression,
+    isFunctionExpression,
+    isIdentifier,
+    isLiteral,
+    isUnaryExpression,
+} from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
 
 const PREFER_LODASH_METHODS = [
@@ -29,7 +37,7 @@ type PreferLodashOptions = {
     module?: "lodash-es" | "lodash";
 };
 
-const typeGuardMethods = new Map<string, Method>([
+const TYPE_GUARD_METHODS = new Map<string, Method>([
     ["boolean", "isBoolean"],
     ["function", "isFunction"],
     ["number", "isNumber"],
@@ -160,21 +168,20 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
                 return;
             }
 
-            const [expression, tag] =
-                node.left.type === "Literal"
-                    ? [node.right, node.left]
-                    : [node.left, node.right];
+            const [expression, tag] = isLiteral(node.left)
+                ? [node.right, node.left]
+                : [node.left, node.right];
 
             if (
-                expression.type !== "UnaryExpression" ||
+                !isUnaryExpression(expression) ||
                 expression.operator !== "typeof" ||
-                tag.type !== "Literal" ||
-                typeof tag.value !== "string"
+                !isLiteral(tag) ||
+                !isString(tag.value)
             ) {
                 return;
             }
 
-            const method = typeGuardMethods.get(tag.value);
+            const method = TYPE_GUARD_METHODS.get(tag.value);
 
             if (method == null || !methods.has(method)) {
                 return;
@@ -184,7 +191,7 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
 
             // Reading an unbound identifier outside typeof would throw.
             if (
-                argument.type === "Identifier" &&
+                isIdentifier(argument) &&
                 checker.getSymbolAtLocation(
                     services.esTreeNodeToTSNodeMap.get(argument)
                 ) == null
@@ -203,8 +210,8 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
             );
             const freshFunction =
                 method === "isFunction" &&
-                (argument.type === "ArrowFunctionExpression" ||
-                    argument.type === "FunctionExpression");
+                (isArrowFunctionExpression(argument) ||
+                    isFunctionExpression(argument));
 
             report(node, method, argument, primitive || freshFunction, negate);
         }
