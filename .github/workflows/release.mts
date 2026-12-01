@@ -1,5 +1,19 @@
 import { job, step, workflow, expr } from "gagen";
 
+const PUBLISH_RELEASE = step({
+    id: "publish",
+    name: "Release",
+    outputs: ["published"],
+    env: { GITHUB_TOKEN: expr("secrets.GITHUB_TOKEN") },
+    run: `node --input-type=module <<'NODE'
+import { appendFileSync } from "node:fs";
+import semanticRelease from "semantic-release";
+
+const release = await semanticRelease();
+appendFileSync(process.env.GITHUB_OUTPUT, "published=" + Boolean(release) + "\\n");
+NODE`,
+});
+
 const RELEASE = job("release", {
     runsOn: "ubuntu-latest",
     if: expr("github.ref").equals("refs/heads/main"),
@@ -9,6 +23,7 @@ const RELEASE = job("release", {
         "pull-requests": "write",
         "id-token": "write",
     },
+    outputs: { published: PUBLISH_RELEASE.outputs.published },
     steps: [
         step({ uses: "actions/checkout@v7", with: { "fetch-depth": 0 } }),
         step({
@@ -18,12 +33,54 @@ const RELEASE = job("release", {
         }),
         step({ name: "Install packages", run: "npm ci" }),
         step({ name: "Build", run: "npm run build:dist" }),
+        PUBLISH_RELEASE,
+    ],
+});
+
+const BUILD_DOCS = job("build-docs", {
+    runsOn: "ubuntu-latest",
+    if: RELEASE.outputs.published.equals("true"),
+    permissions: { contents: "read" },
+    steps: [
+        step({ uses: "actions/checkout@v7", with: { "persist-credentials": false } }),
         step({
-            name: "Release",
-            env: { GITHUB_TOKEN: expr("secrets.GITHUB_TOKEN") },
-            run: "npm run semantic-release",
+            name: "Setup node",
+            uses: "actions/setup-node@v7",
+            with: {
+                "node-version-file": ".nvmrc",
+                cache: "yarn",
+                "cache-dependency-path": "documentation/yarn.lock",
+            },
+        }),
+        step({
+            name: "Install docs packages",
+            workingDirectory: "documentation",
+            run: "yarn install --frozen-lockfile",
+        }),
+        step({
+            name: "Build docs",
+            workingDirectory: "documentation",
+            run: "yarn build",
+        }),
+        step({
+            uses: "actions/upload-pages-artifact@v5",
+            with: { path: "documentation/build" },
         }),
     ],
+});
+
+const DEPLOY_PAGES = step({
+    id: "deployment",
+    uses: "actions/deploy-pages@v5",
+    outputs: ["page_url"],
+});
+
+const PUBLISH_DOCS = job("publish-docs", {
+    runsOn: "ubuntu-latest",
+    needs: [BUILD_DOCS],
+    environment: { name: "github-pages", url: DEPLOY_PAGES.outputs.page_url.toString() },
+    permissions: { pages: "write", "id-token": "write" },
+    steps: [DEPLOY_PAGES],
 });
 
 workflow({
@@ -41,7 +98,7 @@ workflow({
         },
         workflow_dispatch: {},
     },
-    jobs: [RELEASE],
+    jobs: [RELEASE, BUILD_DOCS, PUBLISH_DOCS],
     concurrency: { group: "release", cancelInProgress: false },
 }).writeOrLint({
     filePath: new URL("./release.generated.yml", import.meta.url),
