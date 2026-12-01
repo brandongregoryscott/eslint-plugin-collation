@@ -60,6 +60,12 @@ function isExpressionStatement(
     return node?.type === "ExpressionStatement";
 }
 
+function isFunctionExpression(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.FunctionExpression {
+    return node?.type === "FunctionExpression";
+}
+
 function isIdentifier(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.Identifier {
@@ -106,6 +112,12 @@ function isJSXFragment(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.JSXFragment {
     return node?.type === "JSXFragment";
+}
+
+function isLiteral(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.Literal {
+    return node?.type === "Literal";
 }
 
 function isLogicalExpression(
@@ -216,6 +228,12 @@ function isTSTypeReference(
     return node?.type === "TSTypeReference";
 }
 
+function isUnaryExpression(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.UnaryExpression {
+    return node?.type === "UnaryExpression";
+}
+
 function isVariableDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.VariableDeclaration {
@@ -239,6 +257,7 @@ export {
     isExportDefaultDeclaration,
     isExportNamedDeclaration,
     isExpressionStatement,
+    isFunctionExpression,
     isIdentifier,
     isImportDeclaration,
     isImportDefaultSpecifier,
@@ -247,6 +266,7 @@ export {
     isJSXClosingElement,
     isJSXElement,
     isJSXFragment,
+    isLiteral,
     isLogicalExpression,
     isMemberExpression,
     isMethodDefinition,
@@ -265,6 +285,7 @@ export {
     isTSSatisfiesExpression,
     isTSTypeLiteral,
     isTSTypeReference,
+    isUnaryExpression,
     isVariableDeclaration,
     isVariableDeclarator,
 };

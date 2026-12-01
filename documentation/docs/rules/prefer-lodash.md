@@ -27,7 +27,11 @@ It is opt-in and is not part of the recommended or strict configurations.
                 "sum",
                 "sumBy",
                 "chunk",
-                "groupBy"
+                "groupBy",
+                "isNumber",
+                "isString",
+                "isFunction",
+                "isBoolean"
             ],
             "module": "lodash-es"
         }
@@ -35,12 +39,12 @@ It is opt-in and is not part of the recommended or strict configurations.
 }
 ```
 
--   `methods`: the preferences to enforce. Defaults to `["isEmpty", "sortBy", "uniq", "clamp", "compact", "sum", "sumBy", "chunk", "groupBy"]`.
+-   `methods`: the preferences to enforce. Defaults to all methods shown above.
     An empty list disables all preferences.
 -   `module`: `"lodash"` (default) or `"lodash-es"`. The project must install the
     selected package and its types. The rule does not change dependencies.
 
-The `prefer-lodash` preset enables all nine preferences at warning severity with the
+The `prefer-lodash` preset enables all preferences at warning severity with the
 default module, following the plugin's existing legacy preset format. Flat config
 users can register the plugin and enable the rule directly:
 
@@ -70,6 +74,10 @@ export default [
                         "sumBy",
                         "chunk",
                         "groupBy",
+                        "isNumber",
+                        "isString",
+                        "isFunction",
+                        "isBoolean",
                     ],
                     module: "lodash-es",
                 },
@@ -78,6 +86,27 @@ export default [
     },
 ];
 ```
+
+## Type guards
+
+The rule recognizes equality and inequality comparisons of a `typeof` expression
+with `"number"`, `"string"`, `"function"`, or `"boolean"`, in either operand order.
+Inequality comparisons use a negated Lodash call.
+
+```ts
+declare const value: number | string | boolean;
+typeof value === "number"; // isNumber(value)
+"string" !== typeof value; // !isString(value)
+typeof value === "boolean"; // isBoolean(value)
+typeof (() => {}) === "function"; // isFunction(() => {})
+```
+
+Autofixes apply when TypeScript establishes that the operand is primitive, or for
+`isFunction` when the operand is an inline function or arrow expression. Other
+comparisons are reported for review. Lodash accepts boxed numbers, strings,
+and booleans, and its function classification and TypeScript narrowing can
+differ from `typeof`. Checks on undeclared identifiers are skipped because
+`typeof` can read them safely.
 
 ## Empty collections
 
