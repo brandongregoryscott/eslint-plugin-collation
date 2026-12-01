@@ -120,6 +120,12 @@ function isMethodDefinition(
     return node?.type === "MethodDefinition";
 }
 
+function isObjectExpression(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.ObjectExpression {
+    return node?.type === "ObjectExpression";
+}
+
 function isObjectPattern(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ObjectPattern {
@@ -237,6 +243,7 @@ export {
     isLogicalExpression,
     isMemberExpression,
     isMethodDefinition,
+    isObjectExpression,
     isObjectPattern,
     isProgram,
     isProperty,

@@ -12,6 +12,108 @@ const ruleTester = new RuleTester({
 
 ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
     invalid: [
+        ...["16", "false", '"Default"', "null", "1n", "/step/", "{}", "[]"].map(
+            (literal) => ({
+                code: codeBlock`
+                    function find({ value = ${literal} }: Options) {
+                        return value;
+                    }
+                `,
+                errors: [{ messageId: "destructureInBody" as const }],
+                name: `fixes a property default of ${literal}`,
+                output: codeBlock`
+                    function find(parameter: Options) {
+                    const { value = ${literal} } = parameter;
+
+                        return value;
+                    }
+                `,
+            })
+        ),
+        ...["{}", "[]"].map((value) => ({
+            code: codeBlock`
+                function find({ value: [item = 1] = [] } = ${value}) {
+                    return item;
+                }
+            `,
+            errors: [{ messageId: "destructureInBody" as const }],
+            name: `fixes nested empty defaults and a whole parameter default of ${value}`,
+            output: codeBlock`
+                function find(parameter = ${value}) {
+                const { value: [item = 1] = [] } = parameter;
+
+                    return item;
+                }
+            `,
+        })),
+        {
+            code: codeBlock`
+                function find([value = {}] = []) {
+                    return value;
+                }
+            `,
+            errors: [{ messageId: "destructureInBody" }],
+            name: "fixes empty defaults in array parameters",
+            output: codeBlock`
+                function find(parameter = []) {
+                const [value = {}] = parameter;
+
+                    return value;
+                }
+            `,
+        },
+        {
+            code: codeBlock`
+                function StepGrid({ availableSteps = 16, hideLabels = false, lanes, onToggle, sampleIds }: StepGridProps) {
+                    return availableSteps;
+                }
+            `,
+            errors: [{ messageId: "destructureInBody" }],
+            name: "fixes multiple literal defaults in typed component props",
+            output: codeBlock`
+                function StepGrid(parameter: StepGridProps) {
+                const { availableSteps = 16, hideLabels = false, lanes, onToggle, sampleIds } = parameter;
+
+                    return availableSteps;
+                }
+            `,
+        },
+        {
+            code: codeBlock`
+                function find({ nested: { id = 1 } }, [name = "Default"], enabled = false) {
+                    return id;
+                }
+            `,
+            errors: [
+                { messageId: "destructureInBody" },
+                { messageId: "destructureInBody" },
+            ],
+            name: "fixes nested and array defaults alongside a literal parameter default",
+            output: codeBlock`
+                function find(parameter, parameter2, enabled = false) {
+                const { nested: { id = 1 } } = parameter;
+                const [name = "Default"] = parameter2;
+
+                    return id;
+                }
+            `,
+        },
+        {
+            code: codeBlock`
+                function find({ id = 1 } = null) {
+                    return id;
+                }
+            `,
+            errors: [{ messageId: "destructureInBody" }],
+            name: "preserves a literal default on the whole parameter",
+            output: codeBlock`
+                function find(parameter = null) {
+                const { id = 1 } = parameter;
+
+                    return id;
+                }
+            `,
+        },
         {
             code: codeBlock`
                 function find({ id }: Options) {
@@ -346,6 +448,54 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
                 `,
                 name: "property defaults",
             },
+            {
+                code: codeBlock`
+                    function find({ id = 1, name = fallback }) {
+                        return id;
+                    }
+                `,
+                name: "mixed literal and nonliteral defaults",
+            },
+            {
+                code: codeBlock`
+                    function find({ nested: { id = fallback }, enabled = false }) {
+                        return id;
+                    }
+                `,
+                name: "nested nonliteral defaults",
+            },
+            {
+                code: codeBlock`
+                    function find({ id = 1 }, name = id) {
+                        return name;
+                    }
+                `,
+                name: "later initializer dependencies on a literal-defaulted binding",
+            },
+            {
+                code: codeBlock`
+                    function find({ id = 1 }, name = sideEffect()) {
+                        return id;
+                    }
+                `,
+                name: "later initializer side effects with literal property defaults",
+            },
+            ...[
+                "{ id: 1 }",
+                "[1]",
+                "[,]",
+                "{ ...fallback }",
+                "[...fallback]",
+                "getDefault()",
+                "undefined",
+            ].map((value) => ({
+                code: codeBlock`
+                    function find({ value = ${value} }) {
+                        return value;
+                    }
+                `,
+                name: `nonliteral default ${value}`,
+            })),
             {
                 code: codeBlock`
                     function find([id = fallback]) {
