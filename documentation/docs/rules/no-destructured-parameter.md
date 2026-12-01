@@ -46,6 +46,8 @@ The rule allows ordinary property access and local destructuring. It does not re
 
 Multiple destructured parameters are rewritten together, with declarations kept in parameter order. Fix output may need formatting.
 
+Literal defaults, such as `count = 16`, `hidden = false`, or `label = "Default"`, also allow automatic fixes when the other safety checks pass. This applies to object properties, array elements, and other parameters. Defaults containing expressions, including `{}`, `[]`, and identifier references, still require manual editing.
+
 ```ts
 // Automatically fixed
 const combine = ({ first }: Options, [second]: string[]) => first + second;
@@ -60,7 +62,7 @@ const combine = (parameter: Options, parameter2: string[]) => {
 
 Some cases receive diagnostics without an automatic fix:
 
--   Default expressions or computed parameter keys can change evaluation order and scope when moved into the body. This includes a later parameter initializer that refers to an earlier destructured binding.
+-   Nonliteral default expressions or computed parameter keys can change evaluation order and scope when moved into the body. This includes a later parameter initializer that refers to an earlier destructured binding.
 -   Async functions and generators can change when a destructuring error is thrown.
 -   Constructors can change the ordering of destructuring relative to instance field initialization.
 -   `arguments`, `eval`, or redeclared parameter bindings require a manual rewrite to preserve scope and argument behavior.

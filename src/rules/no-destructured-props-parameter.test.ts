@@ -432,27 +432,18 @@ ruleTester.run(
                         <span {...rest}>{children}</span>
                     );
                 `,
-                errors: [
-                    {
-                        messageId: "destructureInBody",
-                        suggestions: [
-                            {
-                                messageId: "reviewDestructureInBody",
-                                output: codeBlock`
-                                    const Badge = (props: Props) => {
-                                    const { children = "Default", ...rest } = props;
-                                    return (
-                                    (
-                                        <span {...rest}>{children}</span>
-                                    )
-                                    );
-                                    };
-                                `,
-                            },
-                        ],
-                    },
-                ],
-                output: null,
+                errors: [{ messageId: "destructureInBody", suggestions: [] }],
+                name: "autofixes literal property defaults",
+                output: codeBlock`
+                    const Badge = (props: Props) => {
+                    const { children = "Default", ...rest } = props;
+                    return (
+                    (
+                        <span {...rest}>{children}</span>
+                    )
+                    );
+                    };
+                `,
             },
             {
                 code: codeBlock`

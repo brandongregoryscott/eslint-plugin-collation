@@ -236,7 +236,8 @@ class ParameterMover {
         for (const param of node.params) {
             for (const child of descendants(param, this.#source)) {
                 if (
-                    isAssignmentPattern(child) ||
+                    (isAssignmentPattern(child) &&
+                        child.right.type !== "Literal") ||
                     (isProperty(child) && child.computed)
                 ) {
                     review = true;
