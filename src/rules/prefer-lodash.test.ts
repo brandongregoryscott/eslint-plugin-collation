@@ -26,6 +26,80 @@ ruleTester.run("preferLodash", preferLodash, {
     invalid: [
         {
             code: codeBlock`
+                declare const layers: { events: { time: number }[] }[];
+                const result = layers.flatMap(layer => layer.events.map(event => ({
+                    time: event.time,
+                }))).sort((left, right) => left.time - right.time);
+            `,
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sortBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                        import { sortBy } from "lodash";
+                        declare const layers: { events: { time: number }[] }[];
+                        const result = sortBy(layers.flatMap(layer => layer.events.map(event => ({
+                            time: event.time,
+                        }))), (left) => left.time);
+                    `,
+                        },
+                    ],
+                },
+            ],
+            name: "suggests a property iteratee for sorting mapped events",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                import { sortBy as sorted } from "lodash-es";
+                declare const events: { position: { time: number } }[];
+                events.sort(function (left, right) {
+                    return left.position.time - right.position.time;
+                });
+            `,
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sortBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                        import { sortBy as sorted } from "lodash-es";
+                        declare const events: { position: { time: number } }[];
+                        sorted(events, (left) => left.position.time);
+                    `,
+                        },
+                    ],
+                },
+            ],
+            name: "suggests nested projections using the configured import alias",
+            options: [{ module: "lodash-es" }],
+            output: null,
+        },
+        {
+            code: codeBlock`
+                declare const events: { time: number, duration: number }[];
+                events.sort((left, right) => left.time - right.duration);
+            `,
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            name: "withholds sort suggestions for mismatched projections",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                declare const events: { time: number }[];
+                events.sort((left, right) => /* keep */ left.time - right.time);
+            `,
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            name: "withholds sort suggestions that would discard comparator comments",
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const value: number | string;
                 const result = typeof value === "number";
             `,
@@ -81,7 +155,7 @@ ruleTester.run("preferLodash", preferLodash, {
                     suggestions: [
                         {
                             data: { method: "isNumber" },
-                            messageId: "reviewTypeGuard",
+                            messageId: "reviewReplacement",
                             output: codeBlock`
                         import { isNumber } from "lodash";
                         declare const value: unknown;
@@ -106,7 +180,7 @@ ruleTester.run("preferLodash", preferLodash, {
                     suggestions: [
                         {
                             data: { method: "isString" },
-                            messageId: "reviewTypeGuard",
+                            messageId: "reviewReplacement",
                             output: codeBlock`
                         import { isString } from "lodash";
                         function text(value: unknown): value is string {
@@ -132,7 +206,7 @@ ruleTester.run("preferLodash", preferLodash, {
                     suggestions: [
                         {
                             data: { method: "isBoolean" },
-                            messageId: "reviewTypeGuard",
+                            messageId: "reviewReplacement",
                             output: codeBlock`
                         import { isBoolean as checkBoolean } from "lodash-es";
                         declare const value: unknown;
@@ -157,7 +231,7 @@ ruleTester.run("preferLodash", preferLodash, {
                     suggestions: [
                         {
                             data: { method: "isFunction" },
-                            messageId: "reviewTypeGuard",
+                            messageId: "reviewReplacement",
                             output: codeBlock`
                         import { isFunction } from "lodash";
                         declare const value: unknown;
@@ -178,7 +252,7 @@ ruleTester.run("preferLodash", preferLodash, {
                     suggestions: [
                         {
                             data: { method: "isString" },
-                            messageId: "reviewTypeGuard",
+                            messageId: "reviewReplacement",
                             output: codeBlock`
                         import { isString } from "lodash";
                         isString(new String("value"));
@@ -298,40 +372,168 @@ ruleTester.run("preferLodash", preferLodash, {
                 const result = sumBy([{ amount: 2 }], (item: { amount: number }) => item.amount);
             `,
         },
-        ...[
-            codeBlock`
+        {
+            code: codeBlock`
                 declare const values: number[];
                 const result = values.reduce((total, value) => total + value, 0);
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sum" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { sum } from "lodash";
+                            declare const values: number[];
+                            const result = sum(values);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [-0].reduce((total, value) => total + value, 0);
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sum" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { sum } from "lodash";
+                            const result = sum([-0]);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [1, 2].reduce((total, value) => total + /* keep */ value, 0);
             `,
-            codeBlock`
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const values: { amount: number }[];
                 const result = values.reduce((total, item) => total + item.amount, 0);
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sumBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { sumBy } from "lodash";
+                            declare const values: { amount: number }[];
+                            const result = sumBy(values, (item) => item.amount);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const values: { amount: 1 }[];
                 const result = values.reduce((total, item) => total + item.amount, 0);
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sumBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { sumBy } from "lodash";
+                            declare const values: { amount: 1 }[];
+                            const result = sumBy(values, (item) => item.amount);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare function effect(value: number): number;
                 const result = [1, 2].reduce((total, value) => total + effect(value), 0);
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sumBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { sumBy } from "lodash";
+                            declare function effect(value: number): number;
+                            const result = sumBy([1, 2], (value) => effect(value));
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [{ amount: -0 }].reduce((total, item) => total + item.amount, 0);
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sumBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { sumBy } from "lodash";
+                            const result = sumBy([{ amount: -0 }], (item) => item.amount);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [1, , 2].reduce<number>((total, value) => total + 2, 0);
             `,
-        ].map((code) => ({
-            code,
-            errors: [{ messageId: "preferLodash" as const }],
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sumBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { sumBy } from "lodash";
+                            const result = sumBy([1, , 2], (value) => 2);
+                        `,
+                        },
+                    ],
+                },
+            ],
             output: null,
-        })),
+        },
         {
             code: codeBlock`
                 const items = [1, 2, 3];
@@ -404,36 +606,86 @@ ruleTester.run("preferLodash", preferLodash, {
                 }
             `,
         },
-        ...[
-            codeBlock`
+        {
+            code: codeBlock`
                 const items = [1, 2];
                 for (let offset = 0; offset < items.length; offset += 1) {
                     const batch: number[] = items.slice(offset, offset + 1);
                     consume(batch);
                 }
             `,
-            codeBlock`
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const items: readonly number[];
                 for (let offset = 0; offset < items.length; offset += 2) {
                     const batch = items.slice(offset, offset + 2);
                     consume(batch);
                 }
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "chunk" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { chunk } from "lodash";
+                            declare const items: readonly number[];
+                            for (const batch of chunk(items, 2)) {
+                                consume(batch);
+                            }
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const items = [1, 2];
                 for (let offset = 0; offset < items.length; offset += 1) {
                     const batch = items.slice(offset, offset + 1);
                     items.push(3);
                 }
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "chunk" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { chunk } from "lodash";
+                            const items = [1, 2];
+                            for (const batch of chunk(items, 1)) {
+                                items.push(3);
+                            }
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const items = [1, 2];
                 for (let offset = 0; offset < items.length; offset += 1) {
                     const batch = items.slice(offset, offset + 1);
                     consume(offset, batch);
                 }
             `,
-            codeBlock`
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const items = [1, 2];
                 const alias = items;
                 for (let offset = 0; offset < items.length; offset += 1) {
@@ -441,14 +693,57 @@ ruleTester.run("preferLodash", preferLodash, {
                     alias.push(3);
                 }
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "chunk" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { chunk } from "lodash";
+                            const items = [1, 2];
+                            const alias = items;
+                            for (const batch of chunk(items, 1)) {
+                                alias.push(3);
+                            }
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const items = [1, , 3];
                 for (let offset = 0; offset < items.length; offset += 2) {
                     const batch = items.slice(offset, offset + 2);
                     consume(batch);
                 }
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "chunk" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { chunk } from "lodash";
+                            const items = [1, , 3];
+                            for (const batch of chunk(items, 2)) {
+                                consume(batch);
+                            }
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const SIZE: number;
                 const items = [1, 2];
                 for (let offset = 0; offset < items.length; offset += SIZE) {
@@ -456,7 +751,29 @@ ruleTester.run("preferLodash", preferLodash, {
                     consume(batch);
                 }
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "chunk" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { chunk } from "lodash";
+                            declare const SIZE: number;
+                            const items = [1, 2];
+                            for (const batch of chunk(items, SIZE)) {
+                                consume(batch);
+                            }
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 let SIZE = 1;
                 const items = [1, 2];
                 for (let offset = 0; offset < items.length; offset += SIZE) {
@@ -464,25 +781,49 @@ ruleTester.run("preferLodash", preferLodash, {
                     SIZE++;
                 }
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "chunk" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { chunk } from "lodash";
+                            let SIZE = 1;
+                            const items = [1, 2];
+                            for (const batch of chunk(items, SIZE)) {
+                                SIZE++;
+                            }
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const items = [1, 2];
                 for (let offset = 0; offset < items.length; offset += 1) {
                     const batch = items.slice(offset, offset + 1);
                     eval("items.push(3)");
                 }
             `,
-            codeBlock`
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const items = [1, 2];
                 for (let offset = 0; offset < items.length; offset += 1) {
                     /* keep */ const batch = items.slice(offset, offset + 1);
                     consume(batch);
                 }
             `,
-        ].map((code) => ({
-            code,
-            errors: [{ messageId: "preferLodash" as const }],
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
             output: null,
-        })),
+        },
         {
             code: codeBlock`
                 const result = [{ kind: "kick" }, { kind: "snare" }].reduce((groups, item) => {
@@ -509,52 +850,147 @@ ruleTester.run("preferLodash", preferLodash, {
                 const result = groupBy([{ kind: "kick" }], (item) => item.kind);
             `,
         },
-        ...[
-            codeBlock`
+        {
+            code: codeBlock`
                 declare const items: { kind: string }[];
                 const result = items.reduce((groups, item) => {
                     (groups[item.kind] ??= []).push(item);
                     return groups;
                 }, {} as Record<string, { kind: string }[]>);
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "groupBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { groupBy } from "lodash";
+                            declare const items: { kind: string }[];
+                            const result = groupBy(items, (item) => item.kind);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [{ kind: "__proto__" }].reduce((groups, item) => {
                     (groups[item.kind] ??= []).push(item);
                     return groups;
                 }, {} as Record<string, { kind: string }[]>);
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "groupBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { groupBy } from "lodash";
+                            const result = groupBy([{ kind: "__proto__" }], (item) => item.kind);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [{ kind: "constructor" }].reduce((groups, item) => {
                     (groups[item.kind] ??= []).push(item);
                     return groups;
                 }, {} as Record<string, { kind: string }[]>);
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "groupBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { groupBy } from "lodash";
+                            const result = groupBy([{ kind: "constructor" }], (item) => item.kind);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [{ kind: "kick" }].reduce((groups, item) => {
                     /* keep */ (groups[item.kind] ??= []).push(item);
                     return groups;
                 }, {} as Record<string, { kind: string }[]>);
             `,
-            codeBlock`
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const items: { kind: string }[];
                 const result = Object.groupBy(items, (item) => item.kind);
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "groupBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { groupBy as groupBy2 } from "lodash";
+                            declare const items: { kind: string }[];
+                            const result = groupBy2(items, (item) => item.kind);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const items: { kind: string }[];
                 const result = Map.groupBy(items, (item) => item.kind);
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "groupBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { groupBy as groupBy2 } from "lodash";
+                            declare const items: { kind: string }[];
+                            const result = groupBy2(items, (item) => item.kind);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const items: { kind: string }[];
                 const groups = new Map<string, { kind: string }[]>();
                 items.forEach((item) => {
                     groups.set(item.kind, [...(groups.get(item.kind) ?? []), item]);
                 });
             `,
-        ].map((code) => ({
-            code,
-            errors: [{ messageId: "preferLodash" as const }],
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
             output: null,
-        })),
+        },
 
         ...[
             [
@@ -771,39 +1207,120 @@ ruleTester.run("preferLodash", preferLodash, {
                 const result = clamp(value++, -10, 10);
             `,
         },
-        ...[
-            codeBlock`
+        {
+            code: codeBlock`
                 declare const value: number;
                 const result = Math.max(0, Math.min(100, value));
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "clamp" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { clamp } from "lodash";
+                            declare const value: number;
+                            const result = clamp(value, 0, 100);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const value: number;
                 const result = Math.min(100, Math.max(0, value));
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "clamp" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { clamp } from "lodash";
+                            declare const value: number;
+                            const result = clamp(value, 0, 100);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const value: number;
                 const result = Math.min(-0, Math.max(-10, value));
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "clamp" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { clamp } from "lodash";
+                            declare const value: number;
+                            const result = clamp(value, -10, -0);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = Math.max(0, Math.min(10, -0));
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "clamp" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { clamp } from "lodash";
+                            const result = clamp(-0, 0, 10);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const items: string[];
                 const result = [...new Set(/* keep */ items)];
             `,
-            codeBlock`
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const items: string[];
                 const result = items.filter(/* keep */ Boolean);
             `,
-            codeBlock`
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const value: number;
                 const result = Math.max(/* keep */ -10, Math.min(10, value));
             `,
-        ].map((code) => ({
-            code,
-            errors: [{ messageId: "preferLodash" as const }],
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
             output: null,
-        })),
+        },
         ...[
             codeBlock`
                 items.length === 0
@@ -1112,52 +1629,162 @@ ruleTester.run("preferLodash", preferLodash, {
                 const result = isEmpty((console.log("read"), items));
             `,
         },
-        ...[
-            codeBlock`
+        {
+            code: codeBlock`
                 const result = [3, 2].sort(async (left, right) => left - right);
             `,
-            codeBlock`
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [3, 2].sort(function* (left, right) {
                     return left - right;
                 });
             `,
-            codeBlock`
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const items: number[];
                 items.sort((left, right) => left - right);
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sortBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { sortBy } from "lodash";
+                            declare const items: number[];
+                            sortBy(items);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 declare const items: string[];
                 items.sort();
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sortBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { sortBy } from "lodash";
+                            declare const items: string[];
+                            sortBy(items);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [2, 10].sort();
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sortBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { sortBy } from "lodash";
+                            const result = sortBy([2, 10]);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [NaN, 3, 2].sort((left, right) => left - right);
             `,
-            codeBlock`
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sortBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { sortBy } from "lodash";
+                            const result = sortBy([NaN, 3, 2]);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [3, 2].sort((left, right) => right - left);
             `,
-            codeBlock`
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [3, 2].sort((left, right) => {
                     console.log(left);
                     return left - right;
                 });
             `,
-            codeBlock`
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = ["z", "a"].sort((left, right) => left.localeCompare(right));
             `,
-            codeBlock`
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [1, 2].sort((left, right) => /* keep */ left - right);
             `,
-            codeBlock`
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            output: null,
+        },
+        {
+            code: codeBlock`
                 const result = [1, , 2].sort((left, right) => left - right);
             `,
-        ].map((code) => ({
-            code,
-            errors: [{ messageId: "preferLodash" as const }],
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "sortBy" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { sortBy } from "lodash";
+                            const result = sortBy([1, , 2]);
+                        `,
+                        },
+                    ],
+                },
+            ],
             output: null,
-        })),
+        },
     ],
     valid: [
         {

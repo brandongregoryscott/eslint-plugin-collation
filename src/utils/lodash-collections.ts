@@ -1,9 +1,40 @@
 import type { TSESTree } from "@typescript-eslint/utils";
-import type { RuleContext } from "@typescript-eslint/utils/ts-eslint";
+import type {
+    RuleContext,
+    RuleFixer,
+} from "@typescript-eslint/utils/ts-eslint";
 import type ts from "typescript";
 import { ESLintUtils } from "@typescript-eslint/utils";
 import { descendants } from "./ast";
 import { lodashImports } from "./lodash-import";
+import {
+    isArrayExpression,
+    isArrowFunctionExpression,
+    isAssignmentExpression,
+    isAssignmentPattern,
+    isBinaryExpression,
+    isBlockStatement,
+    isCallExpression,
+    isExportNamedDeclaration,
+    isExpressionStatement,
+    isFunctionExpression,
+    isIdentifier,
+    isLiteral,
+    isLogicalExpression,
+    isMemberExpression,
+    isObjectExpression,
+    isPrivateIdentifier,
+    isProperty,
+    isReturnStatement,
+    isSequenceExpression,
+    isSpreadElement,
+    isTSAsExpression,
+    isTSNonNullExpression,
+    isTSSatisfiesExpression,
+    isTSTypeAssertion,
+    isUnaryExpression,
+    isVariableDeclaration,
+} from "./node-utils";
 
 type CollectionMethod = "chunk" | "groupBy" | "sum" | "sumBy";
 
@@ -19,7 +50,10 @@ const INHERITED_KEYS = new Set(Object.getOwnPropertyNames(Object.prototype));
 
 /** Collection rewrites require proofs about seeds, density, keys and ownership. */
 function collectionChecks(
-    context: RuleContext<"preferLodash", readonly unknown[]>,
+    context: RuleContext<
+        "preferLodash" | "reviewReplacement",
+        readonly unknown[]
+    >,
     methods: ReadonlySet<string>,
     module: string
 ) {
@@ -54,7 +88,7 @@ function collectionChecks(
 
     function same(left: TSESTree.Node, right: TSESTree.Identifier): boolean {
         return (
-            left.type === "Identifier" &&
+            isIdentifier(left) &&
             left.name === right.name &&
             variable(left) != null &&
             variable(left) === variable(right)
@@ -100,10 +134,10 @@ function collectionChecks(
 
     function unwrap(node: TSESTree.Expression): TSESTree.Expression {
         if (
-            node.type === "TSAsExpression" ||
-            node.type === "TSTypeAssertion" ||
-            node.type === "TSNonNullExpression" ||
-            node.type === "TSSatisfiesExpression"
+            isTSAsExpression(node) ||
+            isTSTypeAssertion(node) ||
+            isTSNonNullExpression(node) ||
+            isTSSatisfiesExpression(node)
         ) {
             return unwrap(node.expression);
         }
@@ -113,7 +147,7 @@ function collectionChecks(
 
     function literalNumber(node: TSESTree.Node): number | undefined {
         if (
-            node.type === "Literal" &&
+            isLiteral(node) &&
             typeof node.value === "number" &&
             Number.isFinite(node.value)
         ) {
@@ -121,9 +155,9 @@ function collectionChecks(
         }
 
         if (
-            node.type === "UnaryExpression" &&
+            isUnaryExpression(node) &&
             ["-", "+"].includes(node.operator) &&
-            node.argument.type === "Literal" &&
+            isLiteral(node.argument) &&
             typeof node.argument.value === "number" &&
             Number.isFinite(node.argument.value)
         ) {
@@ -138,7 +172,7 @@ function collectionChecks(
     function text(node: TSESTree.Node): string {
         const value = source.getText(node);
 
-        return node.type === "SequenceExpression" ? `(${value})` : value;
+        return isSequenceExpression(node) ? `(${value})` : value;
     }
 
     function within(node: TSESTree.Node, range: TSESTree.Range): boolean {
@@ -150,7 +184,7 @@ function collectionChecks(
         method: CollectionMethod,
         canFix: boolean,
         kept: TSESTree.Range[],
-        replacement: (name: string) => string
+        replacement?: (name: string) => string
     ) {
         const commentsSafe = source
             .getCommentsInside(node)
@@ -162,28 +196,40 @@ function collectionChecks(
                 )
             );
 
+        const fix =
+            replacement == null
+                ? undefined
+                : (fixer: RuleFixer) => {
+                      const imported = reference(method, node);
+                      const fixes = [
+                          fixer.replaceText(
+                              node,
+                              replacement(imported.expression)
+                          ),
+                      ];
+
+                      if (imported.fix != null) {
+                          fixes.push(imported.fix(fixer));
+                      }
+
+                      return fixes;
+                  };
+
         context.report({
             data: { method, review: canFix ? "" : reviews[method] },
-            fix:
-                canFix && commentsSafe
-                    ? (fixer) => {
-                          const imported = reference(method, node);
-                          const fixes = [
-                              fixer.replaceText(
-                                  node,
-                                  replacement(imported.expression)
-                              ),
-                          ];
-
-                          if (imported.fix != null) {
-                              fixes.push(imported.fix(fixer));
-                          }
-
-                          return fixes;
-                      }
-                    : undefined,
+            fix: canFix && commentsSafe ? fix : undefined,
             messageId: "preferLodash",
             node,
+            suggest:
+                !canFix && commentsSafe && fix != null
+                    ? [
+                          {
+                              data: { method },
+                              fix,
+                              messageId: "reviewReplacement",
+                          },
+                      ]
+                    : [],
         });
     }
 
@@ -192,10 +238,10 @@ function collectionChecks(
         name: string
     ): node is TSESTree.MemberExpression {
         return (
-            node.type === "MemberExpression" &&
+            isMemberExpression(node) &&
             !node.optional &&
             !node.computed &&
-            node.property.type === "Identifier" &&
+            isIdentifier(node.property) &&
             node.property.name === name
         );
     }
@@ -224,11 +270,11 @@ function collectionChecks(
     ): TSESTree.ArrayExpression | undefined {
         const input = unwrap(node);
 
-        if (input.type === "ArrayExpression") {
+        if (isArrayExpression(input)) {
             return input;
         }
 
-        if (input.type !== "Identifier" || !onlyReferences(input, allowed)) {
+        if (!isIdentifier(input) || !onlyReferences(input, allowed)) {
             return undefined;
         }
 
@@ -241,14 +287,14 @@ function collectionChecks(
             definition?.type !== "Variable" ||
             definition.parent.kind !== "const" ||
             definition.node.init == null ||
-            definition.parent.parent.type === "ExportNamedDeclaration"
+            isExportNamedDeclaration(definition.parent.parent)
         ) {
             return undefined;
         }
 
         const initial = unwrap(definition.node.init);
 
-        return initial.type === "ArrayExpression" ? initial : undefined;
+        return isArrayExpression(initial) ? initial : undefined;
     }
 
     function dense(node: TSESTree.Expression, use: TSESTree.Node): boolean {
@@ -261,10 +307,10 @@ function collectionChecks(
         const input = unwrap(node);
 
         return (
-            input.type === "CallExpression" &&
+            isCallExpression(input) &&
             !input.optional &&
             member(input.callee, "values") &&
-            input.callee.object.type === "Identifier" &&
+            isIdentifier(input.callee.object) &&
             input.callee.object.name === "Object" &&
             global(input.callee.object)
         );
@@ -273,14 +319,14 @@ function collectionChecks(
     function expressionBody(
         callback: TSESTree.ArrowFunctionExpression
     ): TSESTree.Expression | undefined {
-        if (callback.body.type !== "BlockStatement") {
+        if (!isBlockStatement(callback.body)) {
             return callback.body;
         }
 
         const [statement] = callback.body.body;
 
         return callback.body.body.length === 1 &&
-            statement?.type === "ReturnStatement" &&
+            isReturnStatement(statement) &&
             statement.argument != null
             ? statement.argument
             : undefined;
@@ -299,12 +345,12 @@ function collectionChecks(
         const [callback, initial] = node.arguments;
 
         if (
-            callback.type !== "ArrowFunctionExpression" ||
+            !isArrowFunctionExpression(callback) ||
             callback.async ||
             callback.params.length !== 2 ||
-            callback.params[0].type !== "Identifier" ||
-            callback.params[1].type !== "Identifier" ||
-            initial.type === "SpreadElement"
+            !isIdentifier(callback.params[0]) ||
+            !isIdentifier(callback.params[1]) ||
+            isSpreadElement(initial)
         ) {
             return undefined;
         }
@@ -330,11 +376,11 @@ function collectionChecks(
     }
 
     function propertyName(node: TSESTree.Node): string | undefined {
-        if (node.type === "Identifier") {
+        if (isIdentifier(node)) {
             return node.name;
         }
 
-        return node.type === "Literal" &&
+        return isLiteral(node) &&
             (typeof node.value === "string" || typeof node.value === "number")
             ? String(node.value)
             : undefined;
@@ -349,22 +395,22 @@ function collectionChecks(
             return unwrap(item);
         }
 
-        if (node.type !== "MemberExpression" || node.optional) {
+        if (!isMemberExpression(node) || node.optional) {
             return undefined;
         }
 
         const key =
-            !node.computed || node.property.type === "Literal"
+            !node.computed || isLiteral(node.property)
                 ? propertyName(node.property)
                 : undefined;
         const object = project(node.object, item, parameter);
 
         if (
             key == null ||
-            object?.type !== "ObjectExpression" ||
+            !isObjectExpression(object) ||
             object.properties.some(
                 (entry) =>
-                    entry.type !== "Property" ||
+                    !isProperty(entry) ||
                     entry.computed ||
                     entry.kind !== "init" ||
                     entry.method
@@ -375,11 +421,11 @@ function collectionChecks(
 
         const properties = object.properties.filter(
             (entry): entry is TSESTree.Property =>
-                entry.type === "Property" && propertyName(entry.key) === key
+                isProperty(entry) && propertyName(entry.key) === key
         );
         const property = properties[properties.length - 1];
 
-        return property?.value.type !== "AssignmentPattern"
+        return !isAssignmentPattern(property?.value)
             ? (property?.value as TSESTree.Expression | undefined)
             : undefined;
     }
@@ -401,14 +447,13 @@ function collectionChecks(
             return literalNumber(projected);
         }
 
-        if (node.type !== "BinaryExpression") {
+        if (!isBinaryExpression(node)) {
             return undefined;
         }
 
-        const left =
-            node.left.type === "PrivateIdentifier"
-                ? undefined
-                : numericValue(node.left, item, parameter);
+        const left = isPrivateIdentifier(node.left)
+            ? undefined
+            : numericValue(node.left, item, parameter);
         const right = numericValue(node.right, item, parameter);
 
         if (left == null || right == null) {
@@ -442,17 +487,17 @@ function collectionChecks(
         }
 
         if (
-            node.type === "MemberExpression" &&
+            isMemberExpression(node) &&
             !node.optional &&
-            (!node.computed || node.property.type === "Literal")
+            (!node.computed || isLiteral(node.property))
         ) {
             return pureProjection(node.object, parameter);
         }
 
         return (
-            node.type === "BinaryExpression" &&
+            isBinaryExpression(node) &&
             ["+", "-", "*", "/", "%", "**"].includes(node.operator) &&
-            node.left.type !== "PrivateIdentifier" &&
+            !isPrivateIdentifier(node.left) &&
             pureProjection(node.left, parameter) &&
             pureProjection(node.right, parameter)
         );
@@ -477,14 +522,14 @@ function collectionChecks(
         if (
             literal == null ||
             literal.elements.some(
-                (element) => element == null || element.type === "SpreadElement"
+                (element) => element == null || isSpreadElement(element)
             )
         ) {
             return false;
         }
 
         const values = literal.elements.map((item) =>
-            item == null || item.type === "SpreadElement"
+            item == null || isSpreadElement(item)
                 ? undefined
                 : numericValue(term, item, model.item)
         );
@@ -518,7 +563,7 @@ function collectionChecks(
 
         if (
             !Object.is(literalNumber(initial), 0) ||
-            body?.type !== "BinaryExpression" ||
+            !isBinaryExpression(body) ||
             body.operator !== "+" ||
             !numeric(typeOf(model.accumulator))
         ) {
@@ -587,14 +632,14 @@ function collectionChecks(
         return (
             literal != null &&
             literal.elements.every((item) => {
-                if (item == null || item.type === "SpreadElement") {
+                if (item == null || isSpreadElement(item)) {
                     return false;
                 }
 
                 const projected = project(key, item, model.item);
 
                 return (
-                    projected?.type === "Literal" &&
+                    isLiteral(projected) &&
                     typeof projected.value === "string" &&
                     !INHERITED_KEYS.has(projected.value)
                 );
@@ -611,9 +656,9 @@ function collectionChecks(
         const { body } = model.callback;
 
         if (
-            initial.type !== "ObjectExpression" ||
+            !isObjectExpression(initial) ||
             initial.properties.length !== 0 ||
-            body.type !== "BlockStatement" ||
+            !isBlockStatement(body) ||
             body.body.length !== 2
         ) {
             return;
@@ -622,13 +667,13 @@ function collectionChecks(
         const [statement, returned] = body.body;
 
         if (
-            statement.type !== "ExpressionStatement" ||
-            statement.expression.type !== "CallExpression" ||
+            !isExpressionStatement(statement) ||
+            !isCallExpression(statement.expression) ||
             statement.expression.optional ||
             !member(statement.expression.callee, "push") ||
             statement.expression.arguments.length !== 1 ||
             !same(statement.expression.arguments[0], model.item) ||
-            returned.type !== "ReturnStatement" ||
+            !isReturnStatement(returned) ||
             returned.argument == null ||
             !same(returned.argument, model.accumulator)
         ) {
@@ -638,13 +683,13 @@ function collectionChecks(
         const assignment = statement.expression.callee.object;
 
         if (
-            assignment.type !== "AssignmentExpression" ||
+            !isAssignmentExpression(assignment) ||
             !["??=", "||="].includes(assignment.operator) ||
-            assignment.left.type !== "MemberExpression" ||
+            !isMemberExpression(assignment.left) ||
             !assignment.left.computed ||
             assignment.left.optional ||
             !same(assignment.left.object, model.accumulator) ||
-            assignment.right.type !== "ArrayExpression" ||
+            !isArrayExpression(assignment.right) ||
             assignment.right.elements.length !== 0
         ) {
             return;
@@ -662,10 +707,12 @@ function collectionChecks(
             "groupBy",
             safe,
             [model.collection.range, model.item.range, key.range],
-            (name) =>
-                `${name}(${text(model.collection)}, (${source.getText(
-                    model.item
-                )}) => ${text(key)})`
+            mentions(key, model.accumulator)
+                ? undefined
+                : (name) =>
+                      `${name}(${text(model.collection)}, (${source.getText(
+                          model.item
+                      )}) => ${text(key)})`
         );
     }
 
@@ -675,16 +722,30 @@ function collectionChecks(
             node.optional ||
             node.arguments.length !== 2 ||
             !member(node.callee, "groupBy") ||
-            node.callee.object.type !== "Identifier" ||
+            !isIdentifier(node.callee.object) ||
             !["Object", "Map"].includes(node.callee.object.name) ||
             !global(node.callee.object) ||
-            node.arguments[0].type === "SpreadElement" ||
+            isSpreadElement(node.arguments[0]) ||
             !array(node.arguments[0])
         ) {
             return;
         }
 
-        report(node, "groupBy", false, [], () => "");
+        const [collection, iteratee] = node.arguments;
+
+        if (isSpreadElement(iteratee)) {
+            report(node, "groupBy", false, []);
+
+            return;
+        }
+
+        report(
+            node,
+            "groupBy",
+            false,
+            [collection.range, iteratee.range],
+            (name) => `${name}(${text(collection)}, ${text(iteratee)})`
+        );
     }
 
     function checkMapGroup(node: TSESTree.CallExpression) {
@@ -693,7 +754,7 @@ function collectionChecks(
             node.optional ||
             node.arguments.length !== 2 ||
             !member(node.callee, "set") ||
-            node.callee.object.type !== "Identifier"
+            !isIdentifier(node.callee.object)
         ) {
             return;
         }
@@ -715,11 +776,11 @@ function collectionChecks(
         const [key, value] = node.arguments;
 
         if (
-            key.type === "SpreadElement" ||
-            value.type !== "ArrayExpression" ||
+            isSpreadElement(key) ||
+            !isArrayExpression(value) ||
             value.elements.length !== 2 ||
-            value.elements[0]?.type !== "SpreadElement" ||
-            value.elements[1]?.type !== "Identifier"
+            !isSpreadElement(value.elements[0]) ||
+            !isIdentifier(value.elements[1])
         ) {
             return;
         }
@@ -727,11 +788,11 @@ function collectionChecks(
         const previous = value.elements[0].argument;
 
         if (
-            previous.type !== "LogicalExpression" ||
+            !isLogicalExpression(previous) ||
             !["??", "||"].includes(previous.operator) ||
-            previous.right.type !== "ArrayExpression" ||
+            !isArrayExpression(previous.right) ||
             previous.right.elements.length !== 0 ||
-            previous.left.type !== "CallExpression" ||
+            !isCallExpression(previous.left) ||
             previous.left.optional ||
             !member(previous.left.callee, "get") ||
             !same(previous.left.callee.object, map) ||
@@ -747,8 +808,8 @@ function collectionChecks(
             ancestor = ancestor.parent
         ) {
             if (
-                ancestor.type !== "ArrowFunctionExpression" &&
-                ancestor.type !== "FunctionExpression"
+                !isArrowFunctionExpression(ancestor) &&
+                !isFunctionExpression(ancestor)
             ) {
                 continue;
             }
@@ -756,13 +817,13 @@ function collectionChecks(
             const { parent } = ancestor;
 
             if (
-                parent.type === "CallExpression" &&
+                isCallExpression(parent) &&
                 member(parent.callee, "forEach") &&
                 array(parent.callee.object) &&
-                ancestor.params[0]?.type === "Identifier" &&
+                isIdentifier(ancestor.params[0]) &&
                 same(value.elements[1], ancestor.params[0])
             ) {
-                report(node, "groupBy", false, [], () => "");
+                report(node, "groupBy", false, []);
             }
 
             break;
@@ -776,7 +837,7 @@ function collectionChecks(
             return literal;
         }
 
-        if (node.type !== "Identifier") {
+        if (!isIdentifier(node)) {
             return undefined;
         }
 
@@ -792,14 +853,14 @@ function collectionChecks(
     function checkChunk(node: TSESTree.ForStatement) {
         if (
             !methods.has("chunk") ||
-            node.init?.type !== "VariableDeclaration" ||
+            !isVariableDeclaration(node.init) ||
             node.init.kind !== "let" ||
             node.init.declarations.length !== 1 ||
-            node.test?.type !== "BinaryExpression" ||
+            !isBinaryExpression(node.test) ||
             node.test.operator !== "<" ||
-            node.update?.type !== "AssignmentExpression" ||
+            !isAssignmentExpression(node.update) ||
             node.update.operator !== "+=" ||
-            node.body.type !== "BlockStatement"
+            !isBlockStatement(node.body)
         ) {
             return;
         }
@@ -807,13 +868,13 @@ function collectionChecks(
         const [index] = node.init.declarations;
 
         if (
-            index.id.type !== "Identifier" ||
+            !isIdentifier(index.id) ||
             index.init == null ||
             literalNumber(index.init) !== 0 ||
             !same(node.test.left, index.id) ||
             !same(node.update.left, index.id) ||
             !member(node.test.right, "length") ||
-            node.test.right.object.type !== "Identifier" ||
+            !isIdentifier(node.test.right.object) ||
             !array(node.test.right.object)
         ) {
             return;
@@ -825,10 +886,10 @@ function collectionChecks(
 
         if (
             !numeric(typeOf(step)) ||
-            batch?.type !== "VariableDeclaration" ||
+            !isVariableDeclaration(batch) ||
             batch.kind !== "const" ||
             batch.declarations.length !== 1 ||
-            batch.declarations[0].id.type !== "Identifier"
+            !isIdentifier(batch.declarations[0].id)
         ) {
             return;
         }
@@ -837,13 +898,13 @@ function collectionChecks(
         const slice = declaration.init;
 
         if (
-            slice?.type !== "CallExpression" ||
+            !isCallExpression(slice) ||
             slice.optional ||
             !member(slice.callee, "slice") ||
             !same(slice.callee.object, collection) ||
             slice.arguments.length !== 2 ||
             !same(slice.arguments[0], index.id) ||
-            slice.arguments[1].type !== "BinaryExpression" ||
+            !isBinaryExpression(slice.arguments[1]) ||
             slice.arguments[1].operator !== "+" ||
             !same(slice.arguments[1].left, index.id)
         ) {
@@ -853,7 +914,7 @@ function collectionChecks(
         const endStep = slice.arguments[1].right;
 
         if (
-            step.type === "Identifier"
+            isIdentifier(step)
                 ? !same(endStep, step)
                 : source.getText(step) !== source.getText(endStep)
         ) {
@@ -878,8 +939,8 @@ function collectionChecks(
             ) ?? true;
         const dynamic = [...descendants(node.body, source)].some(
             (entry) =>
-                entry.type === "CallExpression" &&
-                entry.callee.type === "Identifier" &&
+                isCallExpression(entry) &&
+                isIdentifier(entry.callee) &&
                 entry.callee.name === "eval" &&
                 global(entry.callee)
         );
@@ -887,7 +948,7 @@ function collectionChecks(
             size != null &&
             owned != null &&
             owned.elements.every((entry) => entry != null) &&
-            declaration.id.type === "Identifier" &&
+            isIdentifier(declaration.id) &&
             declaration.id.typeAnnotation == null &&
             !offsetUsed &&
             !dynamic;
@@ -898,10 +959,17 @@ function collectionChecks(
             "chunk",
             safe,
             [collection.range, step.range, rest],
-            (name) =>
-                `for (const ${source.getText(declaration.id)} of ${name}(${text(
-                    collection
-                )}, ${text(step)})) {${source.text.slice(...rest)}}`
+            offsetUsed ||
+                dynamic ||
+                !isIdentifier(declaration.id) ||
+                declaration.id.typeAnnotation != null
+                ? undefined
+                : (name) =>
+                      `for (const ${source.getText(
+                          declaration.id
+                      )} of ${name}(${text(collection)}, ${text(
+                          step
+                      )})) {${source.text.slice(...rest)}}`
         );
     }
 

@@ -5,6 +5,14 @@ import type {
     SourceCode,
 } from "@typescript-eslint/utils/ts-eslint";
 import { freshName } from "./ast";
+import {
+    isExpressionStatement,
+    isIdentifier,
+    isImportDeclaration,
+    isImportDefaultSpecifier,
+    isImportNamespaceSpecifier,
+    isImportSpecifier,
+} from "./node-utils";
 
 type LodashReference = {
     expression: string;
@@ -14,8 +22,7 @@ type LodashReference = {
 /** Resolve imports at the use site, including aliases and shadowed bindings. */
 function lodashImports(source: SourceCode, module: string) {
     const imports = source.ast.body.filter(
-        (node): node is TSESTree.ImportDeclaration =>
-            node.type === "ImportDeclaration"
+        (node): node is TSESTree.ImportDeclaration => isImportDeclaration(node)
     );
     const names = new Set(
         source
@@ -56,16 +63,15 @@ function lodashImports(source: SourceCode, module: string) {
                 }
 
                 if (path === module) {
-                    if (specifier.type !== "ImportSpecifier") {
+                    if (!isImportSpecifier(specifier)) {
                         return {
                             expression: `${specifier.local.name}.${method}`,
                         };
                     }
 
-                    const name =
-                        specifier.imported.type === "Identifier"
-                            ? specifier.imported.name
-                            : specifier.imported.value;
+                    const name = isIdentifier(specifier.imported)
+                        ? specifier.imported.name
+                        : specifier.imported.value;
 
                     if (specifier.importKind !== "type" && name === method) {
                         return { expression: specifier.local.name };
@@ -75,7 +81,7 @@ function lodashImports(source: SourceCode, module: string) {
                 if (
                     (path === `${module}/${method}` ||
                         path === `${module}/${method}.js`) &&
-                    specifier.type === "ImportDefaultSpecifier"
+                    isImportDefaultSpecifier(specifier)
                 ) {
                     return { expression: specifier.local.name };
                 }
@@ -97,11 +103,11 @@ function lodashImports(source: SourceCode, module: string) {
                     (entry) =>
                         entry.source.value === module &&
                         entry.importKind !== "type" &&
-                        entry.specifiers.some(
-                            (item) => item.type === "ImportSpecifier"
+                        entry.specifiers.some((item) =>
+                            isImportSpecifier(item)
                         ) &&
-                        !entry.specifiers.some(
-                            (item) => item.type === "ImportNamespaceSpecifier"
+                        !entry.specifiers.some((item) =>
+                            isImportNamespaceSpecifier(item)
                         )
                 );
 
@@ -125,7 +131,7 @@ function lodashImports(source: SourceCode, module: string) {
 
                 const directives = source.ast.body.filter(
                     (entry) =>
-                        entry.type === "ExpressionStatement" &&
+                        isExpressionStatement(entry) &&
                         typeof entry.directive === "string"
                 );
                 const directive = directives[directives.length - 1];

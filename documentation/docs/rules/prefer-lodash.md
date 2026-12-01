@@ -165,6 +165,10 @@ not a comparator. A property comparison such as `a.time - b.time` usually become
 `sortBy(values, value => value.time)` after reviewing mutation and value semantics.
 Use an appropriate descending sort (such as `orderBy`) when needed.
 
+Suggestion fixes are available for default sorts and ascending subtraction
+comparators, including matching property paths such as `a.position.time - b.position.time`. Property comparisons become iteratees, so `events.sort((a, b) => a.time - b.time)` offers `sortBy(events, (a) => a.time)`. Descending, locale,
+async, and arbitrary comparators still require a manual rewrite.
+
 ## Unique arrays
 
 Known arrays, readonly arrays and tuples can be deduplicated with `uniq`:
@@ -265,7 +269,7 @@ including await, break, continue and comments after the batch declaration, is
 preserved. An explicitly annotated batch binding is left for manual review.
 
 Loops over caller-owned arrays, mutable/unknown step sizes, aliases, array mutation,
-sparse arrays or an offset used by the body are reported without fixes. This
+sparse arrays or an offset used by the body are reported without autofixes. This
 matters because `chunk` takes a snapshot and allocates all batches before the body
 runs, whereas the indexed loop slices each batch as it reaches it.
 
@@ -295,6 +299,18 @@ returns a Map rather than Lodash's plain object. Iteration and key semantics nee
 manual review.
 
 ## Imports and fix safety
+
+When a complete replacement is available but behavioral equivalence cannot be
+proven, the rule offers an IDE suggestion instead of an automatic fix. This
+includes type guards, supported sorts, signed-zero-sensitive clamps and sums,
+grouping reducers, native grouping calls, and supported batch loops. Suggestions
+include the required Lodash import and require manual review of the diagnostic's
+behavior warning.
+
+Suggestions are withheld when a rewrite would discard comments, leave references
+to removed bindings, or require a larger rewrite that the rule cannot construct.
+For example, Map/forEach grouping patterns and batch loops that still use the
+offset remain diagnostic-only.
 
 Fixes reuse visible named aliases, namespace/default imports and method subpath
 imports. Otherwise they add a named import from the configured module, avoiding

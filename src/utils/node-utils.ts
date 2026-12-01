@@ -18,10 +18,22 @@ function isArrowFunctionExpression(
     return node?.type === "ArrowFunctionExpression";
 }
 
+function isAssignmentExpression(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.AssignmentExpression {
+    return node?.type === "AssignmentExpression";
+}
+
 function isAssignmentPattern(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.AssignmentPattern {
     return node?.type === "AssignmentPattern";
+}
+
+function isBinaryExpression(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.BinaryExpression {
+    return node?.type === "BinaryExpression";
 }
 
 function isBlockStatement(
@@ -138,6 +150,12 @@ function isMethodDefinition(
     return node?.type === "MethodDefinition";
 }
 
+function isNewExpression(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.NewExpression {
+    return node?.type === "NewExpression";
+}
+
 function isObjectExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ObjectExpression {
@@ -148,6 +166,12 @@ function isObjectPattern(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ObjectPattern {
     return node?.type === "ObjectPattern";
+}
+
+function isPrivateIdentifier(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.PrivateIdentifier {
+    return node?.type === "PrivateIdentifier";
 }
 
 function isProgram(
@@ -172,6 +196,18 @@ function isReturnStatement(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ReturnStatement {
     return node?.type === "ReturnStatement";
+}
+
+function isSequenceExpression(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.SequenceExpression {
+    return node?.type === "SequenceExpression";
+}
+
+function isSpreadElement(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.SpreadElement {
+    return node?.type === "SpreadElement";
 }
 
 function isTSAbstractMethodDefinition(
@@ -216,6 +252,12 @@ function isTSSatisfiesExpression(
     return node?.type === "TSSatisfiesExpression";
 }
 
+function isTSTypeAssertion(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSTypeAssertion {
+    return node?.type === "TSTypeAssertion";
+}
+
 function isTSTypeLiteral(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSTypeLiteral {
@@ -250,7 +292,9 @@ export {
     isArrayExpression,
     isArrayPattern,
     isArrowFunctionExpression,
+    isAssignmentExpression,
     isAssignmentPattern,
+    isBinaryExpression,
     isBlockStatement,
     isCallExpression,
     isConditionalExpression,
@@ -270,12 +314,16 @@ export {
     isLogicalExpression,
     isMemberExpression,
     isMethodDefinition,
+    isNewExpression,
     isObjectExpression,
     isObjectPattern,
+    isPrivateIdentifier,
     isProgram,
     isProperty,
     isRestElement,
     isReturnStatement,
+    isSequenceExpression,
+    isSpreadElement,
     isTSAbstractMethodDefinition,
     isTSAsExpression,
     isTSMethodSignature,
@@ -283,6 +331,7 @@ export {
     isTSNonNullExpression,
     isTSQualifiedName,
     isTSSatisfiesExpression,
+    isTSTypeAssertion,
     isTSTypeLiteral,
     isTSTypeReference,
     isUnaryExpression,
