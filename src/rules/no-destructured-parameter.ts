@@ -54,7 +54,7 @@ const noDestructuredParameter = createRule<[Options], "destructureInBody">({
             TSMethodSignature: check,
         };
     },
-    defaultOptions: [{ allowArrowFunctionCallbacks: false }],
+    defaultOptions: [{ allowArrowFunctionCallbacks: true }],
     meta: {
         docs: { description: "Destructure parameters in the function body." },
         fixable: "code",

@@ -21,20 +21,20 @@ function findAll(options: FindAllOptions) {
 }
 ```
 
-The rule checks every parameter, including callbacks, arrow functions, function expressions and declarations, class and object methods, setters, and constructors. It reports object and array patterns, including patterns inside defaulted or rest parameters.
+The rule checks every parameter in function expressions and declarations, assigned arrow functions, class and object methods, setters, and constructors. Arrow functions passed directly as call arguments are allowed by default. It reports object and array patterns, including patterns inside defaulted or rest parameters.
 
 TypeScript declarations, overloads, function and constructor types, interface methods, and call/construct signatures are also checked. Signatures without a body must use named parameters; destructuring belongs in the implementation.
 
 ```ts
 // Incorrect
-items.map(({ id }) => id);
+const find = ({ id }: Options) => id;
 type Find = ({ id }: Options) => string;
 
 // Correct
-items.map((item) => {
-    const { id } = item;
+const find = (options: Options) => {
+    const { id } = options;
     return id;
-});
+};
 type Find = (options: Options) => string;
 ```
 
@@ -80,19 +80,19 @@ These cases remain prohibited by the rule; the absence of a fix does not exempt 
 
 The rule is opt-in. It is not added to the recommended or strict presets.
 
-Set `allowArrowFunctionCallbacks` to `true` to allow destructuring in arrow functions passed directly as call arguments. It defaults to `false`.
+`allowArrowFunctionCallbacks` defaults to `true`, allowing destructuring in arrow functions passed directly as call arguments. Set it to `false` to require named parameters in these callbacks too.
 
 ```json
 {
     "collation/no-destructured-parameter": [
         "error",
-        { "allowArrowFunctionCallbacks": true }
+        { "allowArrowFunctionCallbacks": false }
     ]
 }
 ```
 
 ```ts
-// Allowed with allowArrowFunctionCallbacks: true
+// Allowed by default; reported with allowArrowFunctionCallbacks: false
 Object.values(items).map(({ foo, bar }) => foo + bar);
 Object.entries(items).map(([key, value]) => value);
 

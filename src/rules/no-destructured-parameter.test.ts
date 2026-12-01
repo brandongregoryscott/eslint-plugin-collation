@@ -113,8 +113,7 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
         ].map(({ code, name, output }) => ({
             code,
             errors: [{ messageId: "destructureInBody" as const }],
-            name: `still checks ${name} when arrow callbacks are allowed`,
-            options: [{ allowArrowFunctionCallbacks: true }] as const,
+            name: `still checks ${name} by default`,
             output,
         })),
         {
@@ -273,6 +272,7 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
             `,
             errors: [{ messageId: "destructureInBody" }],
             name: "fixes an expression-bodied arrow callback",
+            options: [{ allowArrowFunctionCallbacks: false }],
             output: codeBlock`
                 items.map((parameter) => {
                 const { id } = parameter;
@@ -827,11 +827,22 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
             codeBlock`
                 items.map(({ id }) => children.map(({ name }) => name));
             `,
-        ].map((code) => ({
-            code,
-            name: "allows direct arrow callbacks when configured",
-            options: [{ allowArrowFunctionCallbacks: true }] as const,
-        })),
+        ].flatMap((code) => [
+            {
+                code,
+                name: "allows direct arrow callbacks by default",
+            },
+            {
+                code,
+                name: "allows direct arrow callbacks with empty options",
+                options: [{}] as const,
+            },
+            {
+                code,
+                name: "allows direct arrow callbacks when explicitly enabled",
+                options: [{ allowArrowFunctionCallbacks: true }] as const,
+            },
+        ]),
         codeBlock`
             function find(options) {
                 const { id } = options;
