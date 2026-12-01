@@ -1,14 +1,28 @@
 import type { FunctionNode } from "../utils/ast";
 import { RuleName } from "../enums/rule-name";
 import { SafetyClassification } from "../enums/safety-classification";
+import { isCallExpression } from "../utils/node-utils";
 import { ParameterMover } from "../utils/parameter-mover";
 import { createRule } from "../utils/rule-utils";
 
-const noDestructuredParameter = createRule({
-    create(context) {
+type Options = {
+    allowArrowFunctionCallbacks?: boolean;
+};
+
+const noDestructuredParameter = createRule<[Options], "destructureInBody">({
+    create(context, [options]) {
         const mover = new ParameterMover(context.sourceCode);
 
         function check(node: FunctionNode) {
+            if (
+                options.allowArrowFunctionCallbacks === true &&
+                node.type === "ArrowFunctionExpression" &&
+                isCallExpression(node.parent) &&
+                node.parent.arguments.includes(node)
+            ) {
+                return;
+            }
+
             const moves = mover.plan({ baseName: "parameter", node });
             const safe =
                 mover.safety(node, moves) === SafetyClassification.Safe;
@@ -37,7 +51,7 @@ const noDestructuredParameter = createRule({
             TSMethodSignature: check,
         };
     },
-    defaultOptions: [],
+    defaultOptions: [{ allowArrowFunctionCallbacks: false }],
     meta: {
         docs: { description: "Destructure parameters in the function body." },
         fixable: "code",
@@ -45,7 +59,19 @@ const noDestructuredParameter = createRule({
             destructureInBody:
                 "Move parameter destructuring into the function body.",
         },
-        schema: [],
+        schema: [
+            {
+                additionalProperties: false,
+                properties: {
+                    allowArrowFunctionCallbacks: {
+                        description:
+                            "Allow destructured parameters in arrow functions passed directly as call arguments.",
+                        type: "boolean",
+                    },
+                },
+                type: "object",
+            },
+        ],
         type: "suggestion",
     },
     name: RuleName.NoDestructuredParameter,

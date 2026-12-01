@@ -12,6 +12,51 @@ const ruleTester = new RuleTester({
 
 ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
     invalid: [
+        ...[
+            {
+                code: "const find = ({ id }: Options) => id;",
+                name: "assigned arrow definitions",
+                output: "const find = (parameter: Options) => {\nconst { id } = parameter;\nreturn (\nid\n);\n};",
+            },
+            {
+                code: "const store = { find: ({ id }) => id };",
+                name: "object property arrows",
+                output: "const store = { find: (parameter) => {\nconst { id } = parameter;\nreturn (\nid\n);\n} };",
+            },
+            {
+                code: "class Store { find = ({ id }) => id; }",
+                name: "class field arrows",
+                output: "class Store { find = (parameter) => {\nconst { id } = parameter;\nreturn (\nid\n);\n}; }",
+            },
+            {
+                code: "function factory() { return ({ id }) => id; }",
+                name: "returned arrows",
+                output: "function factory() { return (parameter) => {\nconst { id } = parameter;\nreturn (\nid\n);\n}; }",
+            },
+            {
+                code: "(({ id }) => id)(item);",
+                name: "immediately invoked arrows",
+                output: "((parameter) => {\nconst { id } = parameter;\nreturn (\nid\n);\n})(item);",
+            },
+            {
+                code: "items.map(function ({ id }) { return id; });",
+                name: "ordinary function callbacks",
+                output: "items.map(function (parameter) {\nconst { id } = parameter;\n return id; });",
+            },
+        ].map(({ code, name, output }) => ({
+            code,
+            errors: [{ messageId: "destructureInBody" as const }],
+            name: `still checks ${name} when arrow callbacks are allowed`,
+            options: [{ allowArrowFunctionCallbacks: true }] as const,
+            output,
+        })),
+        {
+            code: "items.map(({ id }) => id);",
+            errors: [{ messageId: "destructureInBody" }],
+            name: "checks arrow callbacks when the option is explicitly false",
+            options: [{ allowArrowFunctionCallbacks: false }],
+            output: "items.map((parameter) => {\nconst { id } = parameter;\nreturn (\nid\n);\n});",
+        },
         ...["16", "false", '"Default"', "null", "1n", "/step/", "{}", "[]"].map(
             (literal) => ({
                 code: codeBlock`
@@ -676,6 +721,21 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
         },
     ],
     valid: [
+        ...[
+            "Object.values(items).map(({ foo, bar }) => foo + bar);",
+            "Object.entries(items).map(([key, value]) => value);",
+            "items.map(({ id }: Options) => { return id; });",
+            "items?.map?.(({ id }) => id);",
+            "subscribe(topic, ({ id }) => id);",
+            "items.map(async ({ id }) => id);",
+            "items.map(({ id = fallback } = {}) => id);",
+            "combine(({ id }, [value]) => id + value);",
+            "items.map(({ id }) => children.map(({ name }) => name));",
+        ].map((code) => ({
+            code,
+            name: "allows direct arrow callbacks when configured",
+            options: [{ allowArrowFunctionCallbacks: true }] as const,
+        })),
         codeBlock`
             function find(options) {
                 const { id } = options;

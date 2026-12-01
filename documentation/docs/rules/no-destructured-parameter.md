@@ -78,6 +78,31 @@ These cases remain prohibited by the rule; the absence of a fix does not exempt 
 }
 ```
 
-The rule has no options and is opt-in. It is not added to the recommended or strict presets.
+The rule is opt-in. It is not added to the recommended or strict presets.
+
+Set `allowArrowFunctionCallbacks` to `true` to allow destructuring in arrow functions passed directly as call arguments. It defaults to `false`.
+
+```json
+{
+    "collation/no-destructured-parameter": [
+        "error",
+        { "allowArrowFunctionCallbacks": true }
+    ]
+}
+```
+
+```ts
+// Allowed with allowArrowFunctionCallbacks: true
+Object.values(items).map(({ foo, bar }) => foo + bar);
+Object.entries(items).map(([key, value]) => value);
+
+// Still reported
+const find = ({ foo, bar }: Options) => foo + bar;
+items.map(function ({ foo }) {
+    return foo;
+});
+```
+
+The exception applies to call arguments only. Assigned arrows, object properties, class fields, returned arrows, and immediately invoked arrows remain checked, as do ordinary function callbacks.
 
 This rule covers React components as well as other functions. Use it instead of [no-destructured-props-parameter](./no-destructured-props-parameter.md) when the convention should apply everywhere; enabling both can produce duplicate diagnostics. The React-specific rule keeps its existing behavior for projects that only want the component convention.
