@@ -221,12 +221,12 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
                 return;
             }
 
-            let member = node.left;
-            let number = node.right;
+            let expression = node.left;
+            let literal = node.right;
             let { operator } = node;
 
-            if (member.type === "Literal") {
-                [member, number] = [number, member];
+            if (isLiteral(expression)) {
+                [expression, literal] = [literal, expression];
 
                 const reversed: Record<string, string> = {
                     "<": ">",
@@ -238,24 +238,37 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
                 operator = (reversed[operator] ?? operator) as typeof operator;
             }
 
-            if (
-                member.type !== "MemberExpression" ||
-                member.optional ||
-                number.type !== "Literal"
-            ) {
+            if (!isLiteral(literal)) {
                 return;
             }
 
-            const length = member.computed
-                ? member.property.type === "Literal" &&
-                  member.property.value === "length"
-                : member.property.type === "Identifier" &&
-                  member.property.name === "length";
+            if (literal.value === "") {
+                const negate = operator === "!==" || operator === "!=";
+
+                if (
+                    (negate || operator === "===" || operator === "==") &&
+                    everyType(typeOf(expression), string)
+                ) {
+                    report(node, "isEmpty", expression, true, negate);
+                }
+
+                return;
+            }
+
+            if (expression.type !== "MemberExpression" || expression.optional) {
+                return;
+            }
+
+            const length = expression.computed
+                ? expression.property.type === "Literal" &&
+                  expression.property.value === "length"
+                : expression.property.type === "Identifier" &&
+                  expression.property.name === "length";
 
             if (
                 !length ||
                 !everyType(
-                    typeOf(member.object),
+                    typeOf(expression.object),
                     (type) => array(type) || string(type)
                 )
             ) {
@@ -263,15 +276,16 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
             }
 
             const empty =
-                (number.value === 0 &&
+                (literal.value === 0 &&
                     ["===", "==", "<="].includes(operator)) ||
-                (number.value === 1 && operator === "<");
+                (literal.value === 1 && operator === "<");
             const nonempty =
-                (number.value === 0 && ["!==", "!=", ">"].includes(operator)) ||
-                (number.value === 1 && operator === ">=");
+                (literal.value === 0 &&
+                    ["!==", "!=", ">"].includes(operator)) ||
+                (literal.value === 1 && operator === ">=");
 
             if (empty || nonempty) {
-                report(node, "isEmpty", member.object, true, nonempty);
+                report(node, "isEmpty", expression.object, true, nonempty);
             }
         }
 

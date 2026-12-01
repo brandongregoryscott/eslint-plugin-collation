@@ -128,6 +128,15 @@ original meaning and are not reported. Optional chaining, `any`, unknown and cus
 length-bearing objects are not rewritten. For example, `items?.length === 0` is
 false when `items` is undefined, whereas `isEmpty(items)` would be true.
 
+For primitive strings, the rule also autofixes equality and inequality comparisons
+with an empty string literal. The replacement returns a boolean and can remove
+TypeScript's literal narrowing from the original comparison.
+
+```ts
+text === ""; // isEmpty(text)
+"" !== text; // !isEmpty(text)
+```
+
 ## Sorting
 
 Array `.sort()` and `.toSorted()` calls are reported. Autofixes are deliberately

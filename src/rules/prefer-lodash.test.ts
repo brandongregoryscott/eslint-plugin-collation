@@ -787,6 +787,23 @@ ruleTester.run("preferLodash", preferLodash, {
                 const result = isEmpty(text);
             `,
         },
+        ...[
+            ['text === ""', "isEmpty(text)"],
+            ["'' == text", "isEmpty(text)"],
+            ['"" !== text', "!isEmpty(text)"],
+            ["text != ''", "!isEmpty(text)"],
+        ].map(([comparison, replacement]) => ({
+            code: codeBlock`
+                declare const text: string;
+                const result = ${comparison};
+            `,
+            errors: [{ messageId: "preferLodash" as const }],
+            output: codeBlock`
+                import { isEmpty } from "lodash";
+                declare const text: string;
+                const result = ${replacement};
+            `,
+        })),
         {
             code: codeBlock`
                 declare const values: string[] | string;
@@ -1342,6 +1359,28 @@ ruleTester.run("preferLodash", preferLodash, {
             declare const items: { length: number };
             const result = items.length === 0;
         `,
+        codeBlock`
+            declare const text: string;
+            declare const nullableText: string | null;
+            declare const optionalText: { text: string } | undefined;
+            declare const unknownText: unknown;
+            declare const anyText: any;
+            declare const boxedText: String;
+            text === "value";
+            text > "";
+            nullableText === "";
+            optionalText?.text === "";
+            unknownText === "";
+            anyText === "";
+            boxedText === "";
+        `,
+        {
+            code: codeBlock`
+                declare const text: string;
+                text === "";
+            `,
+            options: [{ methods: ["sortBy"] }],
+        },
         codeBlock`
             declare const items: { sort: () => unknown };
             items.sort();
