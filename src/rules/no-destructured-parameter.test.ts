@@ -12,6 +12,126 @@ const ruleTester = new RuleTester({
 
 ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
     invalid: [
+        ...[
+            {
+                code: codeBlock`
+                    const find = ({ id }: Options) => id;
+                `,
+                name: "assigned arrow definitions",
+                output: codeBlock`
+                    const find = (parameter: Options) => {
+                    const { id } = parameter;
+                    return (
+                    id
+                    );
+                    };
+                `,
+            },
+            {
+                code: codeBlock`
+                    const store = {
+                        find: ({ id }) => id,
+                    };
+                `,
+                name: "object property arrows",
+                output: codeBlock`
+                    const store = {
+                        find: (parameter) => {
+                    const { id } = parameter;
+                    return (
+                    id
+                    );
+                    },
+                    };
+                `,
+            },
+            {
+                code: codeBlock`
+                    class Store {
+                        find = ({ id }) => id;
+                    }
+                `,
+                name: "class field arrows",
+                output: codeBlock`
+                    class Store {
+                        find = (parameter) => {
+                    const { id } = parameter;
+                    return (
+                    id
+                    );
+                    };
+                    }
+                `,
+            },
+            {
+                code: codeBlock`
+                    function factory() {
+                        return ({ id }) => id;
+                    }
+                `,
+                name: "returned arrows",
+                output: codeBlock`
+                    function factory() {
+                        return (parameter) => {
+                    const { id } = parameter;
+                    return (
+                    id
+                    );
+                    };
+                    }
+                `,
+            },
+            {
+                code: codeBlock`
+                    (({ id }) => id)(item);
+                `,
+                name: "immediately invoked arrows",
+                output: codeBlock`
+                    ((parameter) => {
+                    const { id } = parameter;
+                    return (
+                    id
+                    );
+                    })(item);
+                `,
+            },
+            {
+                code: codeBlock`
+                    items.map(function ({ id }) {
+                        return id;
+                    });
+                `,
+                name: "ordinary function callbacks",
+                output: codeBlock`
+                    items.map(function (parameter) {
+                    const { id } = parameter;
+
+                        return id;
+                    });
+                `,
+            },
+        ].map(({ code, name, output }) => ({
+            code,
+            errors: [{ messageId: "destructureInBody" as const }],
+            name: `still checks ${name} by default`,
+            output,
+        })),
+        {
+            code: codeBlock`
+                items.map(({ id }) => id);
+            `,
+            errors: [{ messageId: "destructureInBody" }],
+            name: "checks arrow callbacks when the option is explicitly false",
+            options: [{ allowArrowFunctionCallbacks: false }],
+            output: codeBlock`
+                items.map((parameter) => {
+                const { id } = parameter;
+                return (
+                id
+                );
+                });
+            `,
+        },
         ...["16", "false", '"Default"', "null", "1n", "/step/", "{}", "[]"].map(
             (literal) => ({
                 code: codeBlock`
@@ -152,6 +272,7 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
             `,
             errors: [{ messageId: "destructureInBody" }],
             name: "fixes an expression-bodied arrow callback",
+            options: [{ allowArrowFunctionCallbacks: false }],
             output: codeBlock`
                 items.map((parameter) => {
                 const { id } = parameter;
@@ -676,6 +797,52 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
         },
     ],
     valid: [
+        ...[
+            codeBlock`
+                Object.values(items).map(({ foo, bar }) => foo + bar);
+            `,
+            codeBlock`
+                Object.entries(items).map(([key, value]) => value);
+            `,
+            codeBlock`
+                items.map(({ id }: Options) => {
+                    return id;
+                });
+            `,
+            codeBlock`
+                items?.map?.(({ id }) => id);
+            `,
+            codeBlock`
+                subscribe(topic, ({ id }) => id);
+            `,
+            codeBlock`
+                items.map(async ({ id }) => id);
+            `,
+            codeBlock`
+                items.map(({ id = fallback } = {}) => id);
+            `,
+            codeBlock`
+                combine(({ id }, [value]) => id + value);
+            `,
+            codeBlock`
+                items.map(({ id }) => children.map(({ name }) => name));
+            `,
+        ].flatMap((code) => [
+            {
+                code,
+                name: "allows direct arrow callbacks by default",
+            },
+            {
+                code,
+                name: "allows direct arrow callbacks with empty options",
+                options: [{}] as const,
+            },
+            {
+                code,
+                name: "allows direct arrow callbacks when explicitly enabled",
+                options: [{ allowArrowFunctionCallbacks: true }] as const,
+            },
+        ]),
         codeBlock`
             function find(options) {
                 const { id } = options;

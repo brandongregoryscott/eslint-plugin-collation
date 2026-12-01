@@ -21,20 +21,20 @@ function findAll(options: FindAllOptions) {
 }
 ```
 
-The rule checks every parameter, including callbacks, arrow functions, function expressions and declarations, class and object methods, setters, and constructors. It reports object and array patterns, including patterns inside defaulted or rest parameters.
+The rule checks every parameter in function expressions and declarations, assigned arrow functions, class and object methods, setters, and constructors. Arrow functions passed directly as call arguments are allowed by default. It reports object and array patterns, including patterns inside defaulted or rest parameters.
 
 TypeScript declarations, overloads, function and constructor types, interface methods, and call/construct signatures are also checked. Signatures without a body must use named parameters; destructuring belongs in the implementation.
 
 ```ts
 // Incorrect
-items.map(({ id }) => id);
+const find = ({ id }: Options) => id;
 type Find = ({ id }: Options) => string;
 
 // Correct
-items.map((item) => {
-    const { id } = item;
+const find = (options: Options) => {
+    const { id } = options;
     return id;
-});
+};
 type Find = (options: Options) => string;
 ```
 
@@ -78,6 +78,31 @@ These cases remain prohibited by the rule; the absence of a fix does not exempt 
 }
 ```
 
-The rule has no options and is opt-in. It is not added to the recommended or strict presets.
+The rule is opt-in. It is not added to the recommended or strict presets.
+
+`allowArrowFunctionCallbacks` defaults to `true`, allowing destructuring in arrow functions passed directly as call arguments. Set it to `false` to require named parameters in these callbacks too.
+
+```json
+{
+    "collation/no-destructured-parameter": [
+        "error",
+        { "allowArrowFunctionCallbacks": false }
+    ]
+}
+```
+
+```ts
+// Allowed by default; reported with allowArrowFunctionCallbacks: false
+Object.values(items).map(({ foo, bar }) => foo + bar);
+Object.entries(items).map(([key, value]) => value);
+
+// Still reported
+const find = ({ foo, bar }: Options) => foo + bar;
+items.map(function ({ foo }) {
+    return foo;
+});
+```
+
+The exception applies to call arguments only. Assigned arrows, object properties, class fields, returned arrows, and immediately invoked arrows remain checked, as do ordinary function callbacks.
 
 This rule covers React components as well as other functions. Use it instead of [no-destructured-props-parameter](./no-destructured-props-parameter.md) when the convention should apply everywhere; enabling both can produce duplicate diagnostics. The React-specific rule keeps its existing behavior for projects that only want the component convention.

@@ -12,6 +12,12 @@ function isArrayPattern(
     return node?.type === "ArrayPattern";
 }
 
+function isArrowFunctionExpression(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.ArrowFunctionExpression {
+    return node?.type === "ArrowFunctionExpression";
+}
+
 function isAssignmentPattern(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.AssignmentPattern {
@@ -225,6 +231,7 @@ function isVariableDeclarator(
 export {
     isArrayExpression,
     isArrayPattern,
+    isArrowFunctionExpression,
     isAssignmentPattern,
     isBlockStatement,
     isCallExpression,
