@@ -74,16 +74,126 @@ ruleTester.run("preferLodash", preferLodash, {
             code: codeBlock`
                 declare const value: unknown;
                 typeof value === "number";
-                typeof value === "function";
-                typeof new String("value") === "string";
-                typeof /* preserve this comment */ true === "boolean";
             `,
             errors: [
-                { messageId: "preferLodash" },
-                { messageId: "preferLodash" },
-                { messageId: "preferLodash" },
-                { messageId: "preferLodash" },
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "isNumber" },
+                            messageId: "reviewTypeGuard",
+                            output: codeBlock`
+                        import { isNumber } from "lodash";
+                        declare const value: unknown;
+                        isNumber(value);
+                    `,
+                        },
+                    ],
+                },
             ],
+            name: "suggests isNumber for unknown values without autofixing",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                function text(value: unknown): value is string {
+                    return typeof value === "string" && value.startsWith("a");
+                }
+            `,
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "isString" },
+                            messageId: "reviewTypeGuard",
+                            output: codeBlock`
+                        import { isString } from "lodash";
+                        function text(value: unknown): value is string {
+                            return isString(value) && value.startsWith("a");
+                        }
+                    `,
+                        },
+                    ],
+                },
+            ],
+            name: "suggests isString inside compound type predicates",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                import { isBoolean as checkBoolean } from "lodash-es";
+                declare const value: unknown;
+                "boolean" !== typeof value;
+            `,
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "isBoolean" },
+                            messageId: "reviewTypeGuard",
+                            output: codeBlock`
+                        import { isBoolean as checkBoolean } from "lodash-es";
+                        declare const value: unknown;
+                        !checkBoolean(value);
+                    `,
+                        },
+                    ],
+                },
+            ],
+            name: "suggests negated checks using existing aliases and the configured module",
+            options: [{ module: "lodash-es" }],
+            output: null,
+        },
+        {
+            code: codeBlock`
+                declare const value: unknown;
+                typeof value === "function";
+            `,
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "isFunction" },
+                            messageId: "reviewTypeGuard",
+                            output: codeBlock`
+                        import { isFunction } from "lodash";
+                        declare const value: unknown;
+                        isFunction(value);
+                    `,
+                        },
+                    ],
+                },
+            ],
+            name: "suggests isFunction for unknown values",
+            output: null,
+        },
+        {
+            code: 'typeof new String("value") === "string";',
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "isString" },
+                            messageId: "reviewTypeGuard",
+                            output: codeBlock`
+                        import { isString } from "lodash";
+                        isString(new String("value"));
+                    `,
+                        },
+                    ],
+                },
+            ],
+            name: "offers boxed-value replacements only as suggestions",
+            output: null,
+        },
+        {
+            code: 'typeof /* preserve this comment */ true === "boolean";',
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            name: "withholds fixes that would remove comments",
             output: null,
         },
         {
