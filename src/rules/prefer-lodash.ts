@@ -7,10 +7,19 @@ import { RuleName } from "../enums/rule-name";
 import { collectionChecks } from "../utils/lodash-collections";
 import { lodashImports } from "../utils/lodash-import";
 import {
+    isArrayExpression,
     isArrowFunctionExpression,
+    isBinaryExpression,
+    isBlockStatement,
+    isCallExpression,
     isFunctionExpression,
     isIdentifier,
     isLiteral,
+    isMemberExpression,
+    isNewExpression,
+    isReturnStatement,
+    isSequenceExpression,
+    isSpreadElement,
     isUnaryExpression,
 } from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
@@ -47,7 +56,7 @@ const TYPE_GUARD_METHODS = new Map<string, Method>([
 
 const preferLodash = createRule<
     [PreferLodashOptions],
-    "preferLodash" | "reviewTypeGuard"
+    "preferLodash" | "reviewReplacement"
 >({
     create(context, [options]) {
         const services = ESLintUtils.getParserServices(context);
@@ -84,19 +93,6 @@ const preferLodash = createRule<
             );
         }
 
-        function commentsRemoved(
-            node: TSESTree.Node,
-            kept: TSESTree.Node
-        ): boolean {
-            return source
-                .getCommentsInside(node)
-                .some(
-                    (comment) =>
-                        comment.range[0] < kept.range[0] ||
-                        comment.range[1] > kept.range[1]
-                );
-        }
-
         const boxedPrimitiveReview =
             " Review boxed values before replacing this typeof check.";
         const reviews: Partial<Record<Method, string>> = {
@@ -115,18 +111,20 @@ const preferLodash = createRule<
             collection: TSESTree.Node,
             canFix: boolean,
             negate = false,
-            extraArguments: TSESTree.Node[] = [],
-            canSuggest = false
+            extraArguments: (string | TSESTree.Node)[] = [],
+            canSuggest = true
         ) {
             const fix = (fixer: RuleFixer) => {
                 const imported = reference(method, node);
                 const argument = [collection, ...extraArguments]
                     .map((node) => {
+                        if (isString(node)) {
+                            return node;
+                        }
+
                         const text = source.getText(node);
 
-                        return node.type === "SequenceExpression"
-                            ? `(${text})`
-                            : text;
+                        return isSequenceExpression(node) ? `(${text})` : text;
                     })
                     .join(", ");
                 const expression = `${negate ? "!" : ""}${
@@ -141,7 +139,18 @@ const preferLodash = createRule<
                 return fixes;
             };
 
-            const preservesComments = !commentsRemoved(node, collection);
+            const kept = [collection, ...extraArguments].filter(
+                (argument): argument is TSESTree.Node => !isString(argument)
+            );
+            const preservesComments = source
+                .getCommentsInside(node)
+                .every((comment) =>
+                    kept.some(
+                        (argument) =>
+                            comment.range[0] >= argument.range[0] &&
+                            comment.range[1] <= argument.range[1]
+                    )
+                );
 
             context.report({
                 data: {
@@ -157,7 +166,7 @@ const preferLodash = createRule<
                               {
                                   data: { method },
                                   fix,
-                                  messageId: "reviewTypeGuard",
+                                  messageId: "reviewReplacement",
                               },
                           ]
                         : [],
@@ -277,14 +286,14 @@ const preferLodash = createRule<
                 return;
             }
 
-            if (expression.type !== "MemberExpression" || expression.optional) {
+            if (!isMemberExpression(expression) || expression.optional) {
                 return;
             }
 
             const length = expression.computed
-                ? expression.property.type === "Literal" &&
+                ? isLiteral(expression.property) &&
                   expression.property.value === "length"
-                : expression.property.type === "Identifier" &&
+                : isIdentifier(expression.property) &&
                   expression.property.name === "length";
 
             if (
@@ -311,52 +320,91 @@ const preferLodash = createRule<
             }
         }
 
-        function ascending(
-            comparator: TSESTree.CallExpressionArgument
+        function matchingProjection(
+            left: TSESTree.Node,
+            right: TSESTree.Node,
+            leftName: string,
+            rightName: string
         ): boolean {
+            if (isIdentifier(left) && isIdentifier(right)) {
+                return left.name === leftName && right.name === rightName;
+            }
+
+            return (
+                isMemberExpression(left) &&
+                isMemberExpression(right) &&
+                !left.computed &&
+                !right.computed &&
+                !left.optional &&
+                !right.optional &&
+                isIdentifier(left.property) &&
+                isIdentifier(right.property) &&
+                left.property.name === right.property.name &&
+                matchingProjection(
+                    left.object,
+                    right.object,
+                    leftName,
+                    rightName
+                )
+            );
+        }
+
+        function sortIteratee(
+            comparator: TSESTree.CallExpressionArgument
+        ): string | undefined {
             if (
-                comparator.type !== "ArrowFunctionExpression" &&
-                comparator.type !== "FunctionExpression"
+                !isArrowFunctionExpression(comparator) &&
+                !isFunctionExpression(comparator)
             ) {
-                return false;
+                return undefined;
             }
 
             if (comparator.async || comparator.generator) {
-                return false;
+                return undefined;
             }
 
             const [left, right] = comparator.params;
             let { body } = comparator;
 
             if (
-                body.type === "BlockStatement" &&
+                isBlockStatement(body) &&
                 body.body.length === 1 &&
-                body.body[0].type === "ReturnStatement" &&
+                isReturnStatement(body.body[0]) &&
                 body.body[0].argument != null
             ) {
                 body = body.body[0].argument;
             }
 
-            return (
-                comparator.params.length === 2 &&
-                left.type === "Identifier" &&
-                right.type === "Identifier" &&
-                body.type === "BinaryExpression" &&
-                body.operator === "-" &&
-                body.left.type === "Identifier" &&
-                body.left.name === left.name &&
-                body.right.type === "Identifier" &&
-                body.right.name === right.name
-            );
+            if (
+                comparator.params.length !== 2 ||
+                !isIdentifier(left) ||
+                !isIdentifier(right) ||
+                left.name === right.name ||
+                !isBinaryExpression(body) ||
+                body.operator !== "-" ||
+                !matchingProjection(
+                    body.left,
+                    body.right,
+                    left.name,
+                    right.name
+                )
+            ) {
+                return undefined;
+            }
+
+            // An empty iteratee means ascending identity sorting.
+            return isIdentifier(body.left)
+                ? ""
+                : `(${left.name}) => ${source.getText(body.left)}`;
         }
 
         function finiteLiterals(collection: TSESTree.Expression): boolean {
-            if (collection.type !== "ArrayExpression") {
+            if (!isArrayExpression(collection)) {
                 return false;
             }
 
             return collection.elements.every((element) => {
-                if (element?.type === "Literal") {
+                if (isLiteral(element)) {
                     return (
                         typeof element.value === "number" &&
                         Number.isFinite(element.value)
@@ -364,9 +412,9 @@ const preferLodash = createRule<
                 }
 
                 return (
-                    element?.type === "UnaryExpression" &&
+                    isUnaryExpression(element) &&
                     ["-", "+"].includes(element.operator) &&
-                    element.argument.type === "Literal" &&
+                    isLiteral(element.argument) &&
                     typeof element.argument.value === "number" &&
                     Number.isFinite(element.argument.value)
                 );
@@ -379,10 +427,10 @@ const preferLodash = createRule<
             if (
                 !methods.has("sortBy") ||
                 node.optional ||
-                callee.type !== "MemberExpression" ||
+                !isMemberExpression(callee) ||
                 callee.computed ||
                 callee.optional ||
-                callee.property.type !== "Identifier" ||
+                !isIdentifier(callee.property) ||
                 !["sort", "toSorted"].includes(callee.property.name)
             ) {
                 return;
@@ -397,21 +445,28 @@ const preferLodash = createRule<
 
             const fresh =
                 callee.property.name === "toSorted" ||
-                collection.type === "ArrayExpression";
+                isArrayExpression(collection);
             const elementType = type.getNumberIndexType();
             const strings =
                 elementType != null && everyType(elementType, string);
             const safeDefault = node.arguments.length === 0 && strings;
+            const iteratee =
+                node.arguments.length === 1
+                    ? sortIteratee(node.arguments[0])
+                    : undefined;
             const safeNumeric =
                 node.arguments.length === 1 &&
-                ascending(node.arguments[0]) &&
+                iteratee === "" &&
                 finiteLiterals(collection);
 
             report(
                 node,
                 "sortBy",
                 collection,
-                fresh && (safeDefault || safeNumeric)
+                fresh && (safeDefault || safeNumeric),
+                false,
+                iteratee != null && iteratee !== "" ? [iteratee] : [],
+                node.arguments.length === 0 || iteratee != null
             );
         }
 
@@ -436,8 +491,8 @@ const preferLodash = createRule<
             node: TSESTree.Node
         ): TSESTree.Expression | undefined {
             if (
-                node.type !== "NewExpression" ||
-                node.callee.type !== "Identifier" ||
+                !isNewExpression(node) ||
+                !isIdentifier(node.callee) ||
                 node.callee.name !== "Set" ||
                 !global(node.callee) ||
                 node.arguments.length !== 1
@@ -447,10 +502,7 @@ const preferLodash = createRule<
 
             const [input] = node.arguments;
 
-            if (
-                input.type === "SpreadElement" ||
-                !everyType(typeOf(input), array)
-            ) {
+            if (isSpreadElement(input) || !everyType(typeOf(input), array)) {
                 return undefined;
             }
 
@@ -461,7 +513,7 @@ const preferLodash = createRule<
             if (
                 !methods.has("uniq") ||
                 node.elements.length !== 1 ||
-                node.elements[0]?.type !== "SpreadElement"
+                !isSpreadElement(node.elements[0])
             ) {
                 return;
             }
@@ -480,13 +532,13 @@ const preferLodash = createRule<
                 !methods.has("uniq") ||
                 node.optional ||
                 node.arguments.length !== 1 ||
-                callee.type !== "MemberExpression" ||
+                !isMemberExpression(callee) ||
                 callee.optional ||
                 callee.computed ||
-                callee.object.type !== "Identifier" ||
+                !isIdentifier(callee.object) ||
                 callee.object.name !== "Array" ||
                 !global(callee.object) ||
-                callee.property.type !== "Identifier" ||
+                !isIdentifier(callee.property) ||
                 callee.property.name !== "from"
             ) {
                 return;
@@ -507,12 +559,12 @@ const preferLodash = createRule<
                 !methods.has("compact") ||
                 node.optional ||
                 node.arguments.length !== 1 ||
-                callee.type !== "MemberExpression" ||
+                !isMemberExpression(callee) ||
                 callee.optional ||
                 callee.computed ||
-                callee.property.type !== "Identifier" ||
+                !isIdentifier(callee.property) ||
                 callee.property.name !== "filter" ||
-                predicate?.type !== "Identifier" ||
+                !isIdentifier(predicate) ||
                 predicate.name !== "Boolean" ||
                 !global(predicate) ||
                 !everyType(typeOf(callee.object), array)
@@ -525,7 +577,7 @@ const preferLodash = createRule<
 
         function literalNumber(node: TSESTree.Node): number | undefined {
             if (
-                node.type === "Literal" &&
+                isLiteral(node) &&
                 typeof node.value === "number" &&
                 Number.isFinite(node.value)
             ) {
@@ -533,9 +585,9 @@ const preferLodash = createRule<
             }
 
             if (
-                node.type === "UnaryExpression" &&
+                isUnaryExpression(node) &&
                 ["-", "+"].includes(node.operator) &&
-                node.argument.type === "Literal" &&
+                isLiteral(node.argument) &&
                 typeof node.argument.value === "number" &&
                 Number.isFinite(node.argument.value)
             ) {
@@ -549,16 +601,16 @@ const preferLodash = createRule<
 
         function mathMethod(node: TSESTree.Node): "max" | "min" | undefined {
             if (
-                node.type !== "CallExpression" ||
+                !isCallExpression(node) ||
                 node.optional ||
                 node.arguments.length !== 2 ||
-                node.callee.type !== "MemberExpression" ||
+                !isMemberExpression(node.callee) ||
                 node.callee.optional ||
                 node.callee.computed ||
-                node.callee.object.type !== "Identifier" ||
+                !isIdentifier(node.callee.object) ||
                 node.callee.object.name !== "Math" ||
                 !global(node.callee.object) ||
-                node.callee.property.type !== "Identifier"
+                !isIdentifier(node.callee.property)
             ) {
                 return undefined;
             }
@@ -588,7 +640,7 @@ const preferLodash = createRule<
 
                 if (
                     outerBound == null ||
-                    inner.type !== "CallExpression" ||
+                    !isCallExpression(inner) ||
                     mathMethod(inner) !== (outer === "min" ? "max" : "min")
                 ) {
                     continue;
@@ -601,7 +653,7 @@ const preferLodash = createRule<
 
                     if (
                         innerBound == null ||
-                        value.type === "SpreadElement" ||
+                        isSpreadElement(value) ||
                         !everyType(
                             typeOf(value),
                             (type) =>
@@ -693,8 +745,8 @@ const preferLodash = createRule<
         hasSuggestions: true,
         messages: {
             preferLodash: "Prefer {{method}} from Lodash.{{review}}",
-            reviewTypeGuard:
-                "Replace with {{method}} after reviewing behavior and TypeScript narrowing.",
+            reviewReplacement:
+                "Replace with {{method}} after reviewing behavior.",
         },
         schema: [
             {

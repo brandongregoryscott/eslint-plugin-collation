@@ -11,6 +11,7 @@ import {
     isCallExpression,
     isExpressionStatement,
     isIdentifier,
+    isLiteral,
     isMethodDefinition,
     isObjectExpression,
     isProperty,
@@ -243,7 +244,7 @@ class ParameterMover {
             for (const child of descendants(param, this.#source)) {
                 if (
                     (isAssignmentPattern(child) &&
-                        child.right.type !== "Literal" &&
+                        !isLiteral(child.right) &&
                         !(
                             isObjectExpression(child.right) &&
                             child.right.properties.length === 0
