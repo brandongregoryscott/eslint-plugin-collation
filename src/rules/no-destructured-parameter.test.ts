@@ -14,34 +14,101 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
     invalid: [
         ...[
             {
-                code: "const find = ({ id }: Options) => id;",
+                code: codeBlock`
+                    const find = ({ id }: Options) => id;
+                `,
                 name: "assigned arrow definitions",
-                output: "const find = (parameter: Options) => {\nconst { id } = parameter;\nreturn (\nid\n);\n};",
+                output: codeBlock`
+                    const find = (parameter: Options) => {
+                    const { id } = parameter;
+                    return (
+                    id
+                    );
+                    };
+                `,
             },
             {
-                code: "const store = { find: ({ id }) => id };",
+                code: codeBlock`
+                    const store = {
+                        find: ({ id }) => id,
+                    };
+                `,
                 name: "object property arrows",
-                output: "const store = { find: (parameter) => {\nconst { id } = parameter;\nreturn (\nid\n);\n} };",
+                output: codeBlock`
+                    const store = {
+                        find: (parameter) => {
+                    const { id } = parameter;
+                    return (
+                    id
+                    );
+                    },
+                    };
+                `,
             },
             {
-                code: "class Store { find = ({ id }) => id; }",
+                code: codeBlock`
+                    class Store {
+                        find = ({ id }) => id;
+                    }
+                `,
                 name: "class field arrows",
-                output: "class Store { find = (parameter) => {\nconst { id } = parameter;\nreturn (\nid\n);\n}; }",
+                output: codeBlock`
+                    class Store {
+                        find = (parameter) => {
+                    const { id } = parameter;
+                    return (
+                    id
+                    );
+                    };
+                    }
+                `,
             },
             {
-                code: "function factory() { return ({ id }) => id; }",
+                code: codeBlock`
+                    function factory() {
+                        return ({ id }) => id;
+                    }
+                `,
                 name: "returned arrows",
-                output: "function factory() { return (parameter) => {\nconst { id } = parameter;\nreturn (\nid\n);\n}; }",
+                output: codeBlock`
+                    function factory() {
+                        return (parameter) => {
+                    const { id } = parameter;
+                    return (
+                    id
+                    );
+                    };
+                    }
+                `,
             },
             {
-                code: "(({ id }) => id)(item);",
+                code: codeBlock`
+                    (({ id }) => id)(item);
+                `,
                 name: "immediately invoked arrows",
-                output: "((parameter) => {\nconst { id } = parameter;\nreturn (\nid\n);\n})(item);",
+                output: codeBlock`
+                    ((parameter) => {
+                    const { id } = parameter;
+                    return (
+                    id
+                    );
+                    })(item);
+                `,
             },
             {
-                code: "items.map(function ({ id }) { return id; });",
+                code: codeBlock`
+                    items.map(function ({ id }) {
+                        return id;
+                    });
+                `,
                 name: "ordinary function callbacks",
-                output: "items.map(function (parameter) {\nconst { id } = parameter;\n return id; });",
+                output: codeBlock`
+                    items.map(function (parameter) {
+                    const { id } = parameter;
+
+                        return id;
+                    });
+                `,
             },
         ].map(({ code, name, output }) => ({
             code,
@@ -51,11 +118,20 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
             output,
         })),
         {
-            code: "items.map(({ id }) => id);",
+            code: codeBlock`
+                items.map(({ id }) => id);
+            `,
             errors: [{ messageId: "destructureInBody" }],
             name: "checks arrow callbacks when the option is explicitly false",
             options: [{ allowArrowFunctionCallbacks: false }],
-            output: "items.map((parameter) => {\nconst { id } = parameter;\nreturn (\nid\n);\n});",
+            output: codeBlock`
+                items.map((parameter) => {
+                const { id } = parameter;
+                return (
+                id
+                );
+                });
+            `,
         },
         ...["16", "false", '"Default"', "null", "1n", "/step/", "{}", "[]"].map(
             (literal) => ({
@@ -722,15 +798,35 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
     ],
     valid: [
         ...[
-            "Object.values(items).map(({ foo, bar }) => foo + bar);",
-            "Object.entries(items).map(([key, value]) => value);",
-            "items.map(({ id }: Options) => { return id; });",
-            "items?.map?.(({ id }) => id);",
-            "subscribe(topic, ({ id }) => id);",
-            "items.map(async ({ id }) => id);",
-            "items.map(({ id = fallback } = {}) => id);",
-            "combine(({ id }, [value]) => id + value);",
-            "items.map(({ id }) => children.map(({ name }) => name));",
+            codeBlock`
+                Object.values(items).map(({ foo, bar }) => foo + bar);
+            `,
+            codeBlock`
+                Object.entries(items).map(([key, value]) => value);
+            `,
+            codeBlock`
+                items.map(({ id }: Options) => {
+                    return id;
+                });
+            `,
+            codeBlock`
+                items?.map?.(({ id }) => id);
+            `,
+            codeBlock`
+                subscribe(topic, ({ id }) => id);
+            `,
+            codeBlock`
+                items.map(async ({ id }) => id);
+            `,
+            codeBlock`
+                items.map(({ id = fallback } = {}) => id);
+            `,
+            codeBlock`
+                combine(({ id }, [value]) => id + value);
+            `,
+            codeBlock`
+                items.map(({ id }) => children.map(({ name }) => name));
+            `,
         ].map((code) => ({
             code,
             name: "allows direct arrow callbacks when configured",
