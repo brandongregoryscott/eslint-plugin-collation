@@ -6,6 +6,7 @@ import {
     isCallExpression,
 } from "../utils/node-utils";
 import { ParameterMover } from "../utils/parameter-mover";
+import { ReactComponentDetector } from "../utils/react-component-detector";
 import { createRule } from "../utils/rule-utils";
 
 type Options = {
@@ -15,9 +16,13 @@ type Options = {
 const noDestructuredParameter = createRule<[Options], "destructureInBody">({
     create(context, [options]) {
         const mover = new ParameterMover(context.sourceCode);
+        const react = new ReactComponentDetector(context.sourceCode);
 
         function check(node: FunctionNode) {
+            const isComponent = react.isComponent(node);
+
             if (
+                !isComponent &&
                 options.allowArrowFunctionCallbacks === true &&
                 isArrowFunctionExpression(node) &&
                 isCallExpression(node.parent) &&
@@ -26,7 +31,11 @@ const noDestructuredParameter = createRule<[Options], "destructureInBody">({
                 return;
             }
 
-            const moves = mover.plan({ baseName: "parameter", node });
+            const moves = mover.plan({
+                baseName: (index) =>
+                    isComponent && index === 0 ? "props" : "parameter",
+                node,
+            });
             const safe =
                 mover.safety(node, moves) === SafetyClassification.Safe;
 

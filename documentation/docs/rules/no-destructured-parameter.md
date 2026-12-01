@@ -21,7 +21,7 @@ function findAll(options: FindAllOptions) {
 }
 ```
 
-The rule checks every parameter in function expressions and declarations, assigned arrow functions, class and object methods, setters, and constructors. Arrow functions passed directly as call arguments are allowed by default. It reports object and array patterns, including patterns inside defaulted or rest parameters.
+The rule checks every parameter in function expressions and declarations, assigned arrow functions, class and object methods, setters, and constructors. Arrow functions passed directly as call arguments are allowed by default, except recognized React components such as `memo` and `forwardRef` callbacks. It reports object and array patterns, including patterns inside defaulted or rest parameters.
 
 TypeScript declarations, overloads, function and constructor types, interface methods, and call/construct signatures are also checked. Signatures without a body must use named parameters; destructuring belongs in the implementation.
 
@@ -45,6 +45,8 @@ The rule allows ordinary property access and local destructuring. It does not re
 `--fix` moves patterns into the beginning of ordinary synchronous function bodies. Expression-bodied arrows become blocks returning the original expression. Existing type annotations, aliases, nested patterns, comments, rest parameters, and directive prologues are preserved. Generated names (`parameter`, `parameter2`, etc.) avoid existing identifiers, including references in nested functions. Bindings written to later use `let` instead of `const`.
 
 Multiple destructured parameters are rewritten together, with declarations kept in parameter order. Fix output may need formatting.
+
+For recognized React components, the first parameter uses `props` (`props2`, etc. when needed to avoid collisions). Other parameters still use `parameter`. Component detection is shared with [no-destructured-props-parameter](./no-destructured-props-parameter.md), including JSX-returning components, React `FC`/`FunctionComponent` annotations, and React `memo`/`forwardRef` wrappers. Existing named parameters are left unchanged.
 
 Literal defaults, such as `count = 16`, `hidden = false`, or `label = "Default"`, also allow automatic fixes when the other safety checks pass. This applies to object properties, array elements, and other parameters. Empty object (`{}`) and array (`[]`) defaults also allow automatic fixes. Nonempty objects and arrays, identifier references (including `undefined`), and other default expressions still require manual editing.
 
@@ -80,7 +82,7 @@ These cases remain prohibited by the rule; the absence of a fix does not exempt 
 
 The rule is opt-in. It is not added to the recommended or strict presets.
 
-`allowArrowFunctionCallbacks` defaults to `true`, allowing destructuring in arrow functions passed directly as call arguments. Set it to `false` to require named parameters in these callbacks too.
+`allowArrowFunctionCallbacks` defaults to `true`, allowing destructuring in arrow functions passed directly as call arguments, except recognized React components. Set it to `false` to require named parameters in these callbacks too.
 
 ```json
 {
