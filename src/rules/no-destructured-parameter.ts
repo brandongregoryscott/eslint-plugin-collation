@@ -1,7 +1,10 @@
 import type { FunctionNode } from "../utils/ast";
 import { RuleName } from "../enums/rule-name";
 import { SafetyClassification } from "../enums/safety-classification";
-import { isCallExpression } from "../utils/node-utils";
+import {
+    isArrowFunctionExpression,
+    isCallExpression,
+} from "../utils/node-utils";
 import { ParameterMover } from "../utils/parameter-mover";
 import { createRule } from "../utils/rule-utils";
 
@@ -16,7 +19,7 @@ const noDestructuredParameter = createRule<[Options], "destructureInBody">({
         function check(node: FunctionNode) {
             if (
                 options.allowArrowFunctionCallbacks === true &&
-                node.type === "ArrowFunctionExpression" &&
+                isArrowFunctionExpression(node) &&
                 isCallExpression(node.parent) &&
                 node.parent.arguments.includes(node)
             ) {
