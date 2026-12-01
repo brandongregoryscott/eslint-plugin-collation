@@ -1,0 +1,156 @@
+import type { TSESTree } from "@typescript-eslint/utils";
+import type {
+    RuleFix,
+    RuleFixer,
+    SourceCode,
+} from "@typescript-eslint/utils/ts-eslint";
+import { freshName } from "./ast";
+
+type LodashReference = {
+    expression: string;
+    fix?: (fixer: RuleFixer) => RuleFix;
+};
+
+/** Resolve imports at the use site, including aliases and shadowed bindings. */
+function lodashImports(source: SourceCode, module: string) {
+    const imports = source.ast.body.filter(
+        (node): node is TSESTree.ImportDeclaration =>
+            node.type === "ImportDeclaration"
+    );
+    const names = new Set(
+        source
+            .getTokens(source.ast)
+            .filter((token) => token.type === "Identifier")
+            .map((token) => token.value)
+    );
+    const generated = new Map<string, LodashReference>();
+
+    function visible(local: TSESTree.Identifier, node: TSESTree.Node): boolean {
+        let scope: null | ReturnType<SourceCode["getScope"]> =
+            source.getScope(node);
+
+        while (scope != null) {
+            const variable = scope.set.get(local.name);
+
+            if (variable != null) {
+                return variable.identifiers.includes(local);
+            }
+
+            scope = scope.upper;
+        }
+
+        return false;
+    }
+
+    function reference(method: string, node: TSESTree.Node): LodashReference {
+        for (const declaration of imports) {
+            if (declaration.importKind === "type") {
+                continue;
+            }
+
+            const path = declaration.source.value;
+
+            for (const specifier of declaration.specifiers) {
+                if (!visible(specifier.local, node)) {
+                    continue;
+                }
+
+                if (path === module) {
+                    if (specifier.type !== "ImportSpecifier") {
+                        return {
+                            expression: `${specifier.local.name}.${method}`,
+                        };
+                    }
+
+                    const name =
+                        specifier.imported.type === "Identifier"
+                            ? specifier.imported.name
+                            : specifier.imported.value;
+
+                    if (specifier.importKind !== "type" && name === method) {
+                        return { expression: specifier.local.name };
+                    }
+                }
+
+                if (
+                    (path === `${module}/${method}` ||
+                        path === `${module}/${method}.js`) &&
+                    specifier.type === "ImportDefaultSpecifier"
+                ) {
+                    return { expression: specifier.local.name };
+                }
+            }
+        }
+
+        const existing = generated.get(method);
+
+        if (existing != null) {
+            return existing;
+        }
+
+        const local = freshName(method, names);
+        const specifier = local === method ? method : `${method} as ${local}`;
+        const result: LodashReference = {
+            expression: local,
+            fix(fixer) {
+                const declaration = imports.find(
+                    (entry) =>
+                        entry.source.value === module &&
+                        entry.importKind !== "type" &&
+                        entry.specifiers.some(
+                            (item) => item.type === "ImportSpecifier"
+                        ) &&
+                        !entry.specifiers.some(
+                            (item) => item.type === "ImportNamespaceSpecifier"
+                        )
+                );
+
+                if (declaration != null) {
+                    const last =
+                        declaration.specifiers[
+                            declaration.specifiers.length - 1
+                        ];
+
+                    return fixer.insertTextAfter(last, `, ${specifier}`);
+                }
+
+                const statement = `import { ${specifier} } from ${JSON.stringify(
+                    module
+                )};`;
+                const last = imports[imports.length - 1];
+
+                if (last != null) {
+                    return fixer.insertTextAfter(last, `\n${statement}`);
+                }
+
+                const directives = source.ast.body.filter(
+                    (entry) =>
+                        entry.type === "ExpressionStatement" &&
+                        typeof entry.directive === "string"
+                );
+                const directive = directives[directives.length - 1];
+
+                if (directive != null) {
+                    return fixer.insertTextAfter(directive, `\n${statement}`);
+                }
+
+                const start = source.text.startsWith("#!")
+                    ? source.text.indexOf("\n") + 1
+                    : 0;
+
+                return fixer.insertTextBeforeRange(
+                    [start, start],
+                    `${statement}\n`
+                );
+            },
+        };
+
+        generated.set(method, result);
+
+        return result;
+    }
+
+    return reference;
+}
+
+export { lodashImports };
