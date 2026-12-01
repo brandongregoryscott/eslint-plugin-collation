@@ -81,7 +81,6 @@
         "ci:check": "tsc -p .github/tsconfig.json && gagen --lint",
         "ci:generate": "gagen",
         "clean": "rm -rf dist",
-        "deploy:docs": "cd documentation && yarn install && USE_SSH=true yarn deploy",
         "format:check": "prettier src --ignore-unknown --check",
         "format:fix": "prettier src --ignore-unknown --write",
         "lint": "eslint src package.json --max-warnings 0",
@@ -89,7 +88,6 @@
         "lint:remote": "eslint-remote-tester --config eslint-remote-tester.config.mjs",
         "prepare": "husky install",
         "prepublishOnly": "npm run clean && npm run build",
-        "postpublish": "[ \"$(git branch --show-current)\" = \"main\" ] && npm run deploy:docs || echo \"Skipping deploy:docs\"",
         "semantic-release": "semantic-release",
         "test": "vitest",
         "test:watch": "vitest --watch"
