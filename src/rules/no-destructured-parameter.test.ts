@@ -12,6 +12,127 @@ const ruleTester = new RuleTester({
 
 ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
     invalid: [
+        {
+            code: codeBlock`
+                function Badge({ value }: Props) {
+                    return <span>{value}</span>;
+                }
+            `,
+            errors: [{ messageId: "destructureInBody" }],
+            name: "uses props for component declarations",
+            output: codeBlock`
+                function Badge(props: Props) {
+                const { value } = props;
+
+                    return <span>{value}</span>;
+                }
+            `,
+        },
+        {
+            code: codeBlock`
+                const Badge = function ({ value }: Props) {
+                    return <span>{value}</span>;
+                };
+            `,
+            errors: [{ messageId: "destructureInBody" }],
+            name: "uses props for component function expressions",
+            output: codeBlock`
+                const Badge = function (props: Props) {
+                const { value } = props;
+
+                    return <span>{value}</span>;
+                };
+            `,
+        },
+        {
+            code: codeBlock`
+                const Badge = ({ value }: Props) => {
+                    return <span>{value}</span>;
+                };
+            `,
+            errors: [{ messageId: "destructureInBody" }],
+            name: "uses props for component arrows",
+            output: codeBlock`
+                const Badge = (props: Props) => {
+                const { value } = props;
+
+                    return <span>{value}</span>;
+                };
+            `,
+        },
+        {
+            code: codeBlock`
+                export default function ({ value }: Props) {
+                    return <span>{value}</span>;
+                }
+            `,
+            errors: [{ messageId: "destructureInBody" }],
+            name: "uses props for anonymous default exports",
+            output: codeBlock`
+                export default function (props: Props) {
+                const { value } = props;
+
+                    return <span>{value}</span>;
+                }
+            `,
+        },
+        {
+            code: codeBlock`
+                import type { FC } from "react";
+                const Badge: FC<Props> = ({ value }: Props) => {
+                    return null;
+                };
+            `,
+            errors: [{ messageId: "destructureInBody" }],
+            name: "uses props for typed components returning null",
+            output: codeBlock`
+                import type { FC } from "react";
+                const Badge: FC<Props> = (props: Props) => {
+                const { value } = props;
+
+                    return null;
+                };
+            `,
+        },
+        {
+            code: codeBlock`
+                import { memo as cache } from "react";
+                const Badge = cache(({ value }: Props) => {
+                    return null;
+                });
+            `,
+            errors: [{ messageId: "destructureInBody" }],
+            name: "uses props for memo callbacks despite the default callback exemption",
+            output: codeBlock`
+                import { memo as cache } from "react";
+                const Badge = cache((props: Props) => {
+                const { value } = props;
+
+                    return null;
+                });
+            `,
+        },
+        {
+            code: 'import { forwardRef } from "react"; const Badge = forwardRef(({ value }, { current }) => { return <span>{value}{current}</span>; });',
+            errors: [
+                { messageId: "destructureInBody" },
+                { messageId: "destructureInBody" },
+            ],
+            name: "uses props only for the first parameter of forwardRef callbacks",
+            output: 'import { forwardRef } from "react"; const Badge = forwardRef((props, parameter) => {\nconst { value } = props;\nconst { current } = parameter;\n return <span>{value}{current}</span>; });',
+        },
+        {
+            code: "function Badge(input, { value }) { return <span>{value}</span>; }",
+            errors: [{ messageId: "destructureInBody" }],
+            name: "uses parameter for later patterns when the first parameter is already named",
+            output: "function Badge(input, parameter) {\nconst { value } = parameter;\n return <span>{value}</span>; }",
+        },
+        {
+            code: "const Badge = ({ props, props2 }) => <span>{props}{props2}</span>;",
+            errors: [{ messageId: "destructureInBody" }],
+            name: "avoids existing props identifiers in expression-bodied components",
+            output: "const Badge = (props3) => {\nconst { props, props2 } = props3;\nreturn (\n<span>{props}{props2}</span>\n);\n};",
+        },
         ...[
             {
                 code: codeBlock`
@@ -797,6 +918,14 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
         },
     ],
     valid: [
+        {
+            code: "const memo = (callback) => callback; const Badge = memo(({ value }) => <span>{value}</span>);",
+            name: "keeps the callback exemption for unrelated memo functions",
+        },
+        {
+            code: "function Badge(parameter: Props) { return <span>{parameter.value}</span>; }",
+            name: "does not enforce names on existing component parameters",
+        },
         ...[
             codeBlock`
                 Object.values(items).map(({ foo, bar }) => foo + bar);

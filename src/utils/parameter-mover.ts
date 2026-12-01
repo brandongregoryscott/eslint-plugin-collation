@@ -1,5 +1,6 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode, RuleFixer } from "@typescript-eslint/utils/ts-eslint";
+import { isString } from "lodash";
 import type { FunctionNode, Pattern } from "./ast";
 import { SafetyClassification } from "../enums/safety-classification";
 import { declarationNames, descendants, freshName, isPattern } from "./ast";
@@ -24,7 +25,7 @@ type ParameterMove = {
 };
 
 type ParameterPlanOptions = {
-    baseName: string;
+    baseName: ((index: number) => string) | string;
     firstOnly?: boolean;
     node: FunctionNode;
 };
@@ -113,7 +114,7 @@ class ParameterMover {
         const moves: ParameterMove[] = [];
         const params = firstOnly ? node.params.slice(0, 1) : node.params;
 
-        for (const original of params) {
+        for (const [index, original] of params.entries()) {
             let param: TSESTree.Node = original;
 
             if (isAssignmentPattern(param)) {
@@ -128,7 +129,10 @@ class ParameterMover {
                 continue;
             }
 
-            const name = freshName(baseName, used);
+            const name = freshName(
+                isString(baseName) ? baseName : baseName(index),
+                used
+            );
             const annotation = param.typeAnnotation;
             const end = annotation?.range[0] ?? param.range[1];
 
