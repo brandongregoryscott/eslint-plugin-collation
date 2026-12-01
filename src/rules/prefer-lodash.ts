@@ -1,4 +1,5 @@
 import type { TSESTree } from "@typescript-eslint/utils";
+import type { RuleFixer } from "@typescript-eslint/utils/ts-eslint";
 import type ts from "typescript";
 import { ESLintUtils } from "@typescript-eslint/utils";
 import isString from "lodash/isString";
@@ -44,7 +45,10 @@ const TYPE_GUARD_METHODS = new Map<string, Method>([
     ["string", "isString"],
 ]);
 
-const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
+const preferLodash = createRule<
+    [PreferLodashOptions],
+    "preferLodash" | "reviewTypeGuard"
+>({
     create(context, [options]) {
         const services = ESLintUtils.getParserServices(context);
         const checker = services.program.getTypeChecker();
@@ -111,42 +115,52 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
             collection: TSESTree.Node,
             canFix: boolean,
             negate = false,
-            extraArguments: TSESTree.Node[] = []
+            extraArguments: TSESTree.Node[] = [],
+            canSuggest = false
         ) {
+            const fix = (fixer: RuleFixer) => {
+                const imported = reference(method, node);
+                const argument = [collection, ...extraArguments]
+                    .map((node) => {
+                        const text = source.getText(node);
+
+                        return node.type === "SequenceExpression"
+                            ? `(${text})`
+                            : text;
+                    })
+                    .join(", ");
+                const expression = `${negate ? "!" : ""}${
+                    imported.expression
+                }(${argument})`;
+                const fixes = [fixer.replaceText(node, expression)];
+
+                if (imported.fix != null) {
+                    fixes.push(imported.fix(fixer));
+                }
+
+                return fixes;
+            };
+
+            const preservesComments = !commentsRemoved(node, collection);
+
             context.report({
                 data: {
                     method,
                     review: canFix ? "" : reviews[method] ?? "",
                 },
-                fix:
-                    canFix && !commentsRemoved(node, collection)
-                        ? (fixer) => {
-                              const imported = reference(method, node);
-                              const argument = [collection, ...extraArguments]
-                                  .map((node) => {
-                                      const text = source.getText(node);
-
-                                      return node.type === "SequenceExpression"
-                                          ? `(${text})`
-                                          : text;
-                                  })
-                                  .join(", ");
-                              const expression = `${negate ? "!" : ""}${
-                                  imported.expression
-                              }(${argument})`;
-                              const fixes = [
-                                  fixer.replaceText(node, expression),
-                              ];
-
-                              if (imported.fix != null) {
-                                  fixes.push(imported.fix(fixer));
-                              }
-
-                              return fixes;
-                          }
-                        : undefined,
+                fix: canFix && preservesComments ? fix : undefined,
                 messageId: "preferLodash",
                 node,
+                suggest:
+                    !canFix && canSuggest && preservesComments
+                        ? [
+                              {
+                                  data: { method },
+                                  fix,
+                                  messageId: "reviewTypeGuard",
+                              },
+                          ]
+                        : [],
             });
         }
 
@@ -213,7 +227,15 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
                 (isArrowFunctionExpression(argument) ||
                     isFunctionExpression(argument));
 
-            report(node, method, argument, primitive || freshFunction, negate);
+            report(
+                node,
+                method,
+                argument,
+                primitive || freshFunction,
+                negate,
+                [],
+                true
+            );
         }
 
         function checkEmpty(node: TSESTree.BinaryExpression) {
@@ -668,7 +690,12 @@ const preferLodash = createRule<[PreferLodashOptions], "preferLodash">({
                 "Prefer configurable Lodash helpers, with type-aware, behavior-preserving fixes.",
         },
         fixable: "code",
-        messages: { preferLodash: "Prefer {{method}} from Lodash.{{review}}" },
+        hasSuggestions: true,
+        messages: {
+            preferLodash: "Prefer {{method}} from Lodash.{{review}}",
+            reviewTypeGuard:
+                "Replace with {{method}} after reviewing behavior and TypeScript narrowing.",
+        },
         schema: [
             {
                 additionalProperties: false,

@@ -103,7 +103,8 @@ typeof (() => {}) === "function"; // isFunction(() => {})
 
 Autofixes apply when TypeScript establishes that the operand is primitive, or for
 `isFunction` when the operand is an inline function or arrow expression. Other
-comparisons are reported for review. Lodash accepts boxed numbers, strings,
+comparisons offer a suggestion fix for manual review, including the required import.
+Suggestions are withheld when the replacement would remove comments. Lodash accepts boxed numbers, strings,
 and booleans, and its function classification and TypeScript narrowing can
 differ from `typeof`. Checks on undeclared identifiers are skipped because
 `typeof` can read them safely.
