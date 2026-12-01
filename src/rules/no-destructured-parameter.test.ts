@@ -12,7 +12,7 @@ const ruleTester = new RuleTester({
 
 ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
     invalid: [
-        ...["16", "false", '"Default"', "null", "1n", "/step/"].map(
+        ...["16", "false", '"Default"', "null", "1n", "/step/", "{}", "[]"].map(
             (literal) => ({
                 code: codeBlock`
                     function find({ value = ${literal} }: Options) {
@@ -30,6 +30,38 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
                 `,
             })
         ),
+        ...["{}", "[]"].map((value) => ({
+            code: codeBlock`
+                function find({ value: [item = 1] = [] } = ${value}) {
+                    return item;
+                }
+            `,
+            errors: [{ messageId: "destructureInBody" as const }],
+            name: `fixes nested empty defaults and a whole parameter default of ${value}`,
+            output: codeBlock`
+                function find(parameter = ${value}) {
+                const { value: [item = 1] = [] } = parameter;
+
+                    return item;
+                }
+            `,
+        })),
+        {
+            code: codeBlock`
+                function find([value = {}] = []) {
+                    return value;
+                }
+            `,
+            errors: [{ messageId: "destructureInBody" }],
+            name: "fixes empty defaults in array parameters",
+            output: codeBlock`
+                function find(parameter = []) {
+                const [value = {}] = parameter;
+
+                    return value;
+                }
+            `,
+        },
         {
             code: codeBlock`
                 function StepGrid({ availableSteps = 16, hideLabels = false, lanes, onToggle, sampleIds }: StepGridProps) {
@@ -448,7 +480,15 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
                 `,
                 name: "later initializer side effects with literal property defaults",
             },
-            ...["{}", "[]", "getDefault()", "undefined"].map((value) => ({
+            ...[
+                "{ id: 1 }",
+                "[1]",
+                "[,]",
+                "{ ...fallback }",
+                "[...fallback]",
+                "getDefault()",
+                "undefined",
+            ].map((value) => ({
                 code: codeBlock`
                     function find({ value = ${value} }) {
                         return value;

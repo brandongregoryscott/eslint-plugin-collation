@@ -449,25 +449,16 @@ ruleTester.run(
                 code: codeBlock`
                     const Badge = ({ children } = {}) => <span>{children}</span>;
                 `,
-                errors: [
-                    {
-                        messageId: "destructureInBody",
-                        suggestions: [
-                            {
-                                messageId: "reviewDestructureInBody",
-                                output: codeBlock`
-                                    const Badge = (props = {}) => {
-                                    const { children } = props;
-                                    return (
-                                    <span>{children}</span>
-                                    );
-                                    };
-                                `,
-                            },
-                        ],
-                    },
-                ],
-                output: null,
+                errors: [{ messageId: "destructureInBody", suggestions: [] }],
+                name: "autofixes an empty object parameter default",
+                output: codeBlock`
+                    const Badge = (props = {}) => {
+                    const { children } = props;
+                    return (
+                    <span>{children}</span>
+                    );
+                    };
+                `,
             },
             {
                 code: codeBlock`

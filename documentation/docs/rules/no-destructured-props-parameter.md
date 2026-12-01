@@ -27,7 +27,7 @@ Detection is syntactic: untyped components returning only `null`, elements store
 
 ## Automatic fixes and suggestions
 
-`--fix` moves ordinary object patterns into the body when parameter defaults are absent or literals and the parameters have no computed keys. Literal property defaults such as `children = "Default"` and `hidden = false` are supported when the other safety checks pass. Type annotations, aliases, nested patterns, rest properties, comments, and directive statements are preserved. Expression-bodied arrows become blocks with a return statement. The generated props name avoids existing identifiers, and reassigned bindings use `let` instead of `const`.
+`--fix` moves ordinary object patterns into the body when parameter defaults are absent, literals, or empty objects (`{}`) or arrays (`[]`) and the parameters have no computed keys. Literal property defaults such as `children = "Default"` and `hidden = false` are supported when the other safety checks pass. Type annotations, aliases, nested patterns, rest properties, comments, and directive statements are preserved. Expression-bodied arrows become blocks with a return statement. The generated props name avoids existing identifiers, and reassigned bindings use `let` instead of `const`.
 
 ```tsx
 // Automatically fixed
@@ -42,7 +42,7 @@ const Badge = (props: BadgeProps) => {
 };
 ```
 
-Nonliteral defaults (including `{}` and `[]`) and computed keys receive an editor suggestion instead of an automatic fix. The suggestion preserves the parameter's default and type annotation, but requires review: moving destructuring can change evaluation order and which variables default expressions resolve to.
+Defaults other than literals and empty objects or arrays (including identifier references such as `undefined`) and computed keys receive an editor suggestion instead of an automatic fix. The suggestion preserves the parameter's default and type annotation, but requires review: moving destructuring can change evaluation order and which variables default expressions resolve to.
 
 Some cases remain diagnostic-only: a later parameter refers to a moved binding, a binding is redeclared in the body, `arguments` or `eval` appears in the function, or the function is async or a generator. These require a manual rewrite; no potentially broken suggestion is offered. Optional object patterns also require manual editing.
 

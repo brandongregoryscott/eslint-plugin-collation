@@ -4,12 +4,14 @@ import type { FunctionNode, Pattern } from "./ast";
 import { SafetyClassification } from "../enums/safety-classification";
 import { declarationNames, descendants, freshName, isPattern } from "./ast";
 import {
+    isArrayExpression,
     isAssignmentPattern,
     isBlockStatement,
     isCallExpression,
     isExpressionStatement,
     isIdentifier,
     isMethodDefinition,
+    isObjectExpression,
     isProperty,
     isRestElement,
     isTSAbstractMethodDefinition,
@@ -237,7 +239,15 @@ class ParameterMover {
             for (const child of descendants(param, this.#source)) {
                 if (
                     (isAssignmentPattern(child) &&
-                        child.right.type !== "Literal") ||
+                        child.right.type !== "Literal" &&
+                        !(
+                            isObjectExpression(child.right) &&
+                            child.right.properties.length === 0
+                        ) &&
+                        !(
+                            isArrayExpression(child.right) &&
+                            child.right.elements.length === 0
+                        )) ||
                     (isProperty(child) && child.computed)
                 ) {
                     review = true;
