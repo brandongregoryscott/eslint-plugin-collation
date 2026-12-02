@@ -23,6 +23,8 @@ It is opt-in and is not part of the recommended or strict configurations.
                 "sortBy",
                 "uniq",
                 "range",
+                "first",
+                "last",
                 "clamp",
                 "compact",
                 "sum",
@@ -70,6 +72,8 @@ export default [
                         "sortBy",
                         "uniq",
                         "range",
+                        "first",
+                        "last",
                         "clamp",
                         "compact",
                         "sum",
@@ -193,6 +197,11 @@ passed to a chained `.map()` call.
 ```ts
 Array.from({ length: 4 }, (_, index) => index); // range(4)
 Array.from({ length: 4 }).map((_, index) => index); // range(4)
+[...Array(4).keys()]; // range(4)
+Array.from(new Array(4).keys()); // range(4)
+Array(4)
+    .fill(0)
+    .map((_, index) => index); // range(4)
 ```
 
 Autofixes apply to known nonnegative integer lengths within JavaScript's array
@@ -200,6 +209,24 @@ length limit, including array and string lengths. For a general `number`, the
 rule offers a suggestion for manual review. Negative lengths produce an empty
 array with `Array.from` and a descending sequence with `range`. Fractional
 lengths round down with `Array.from` and up with `range` for positive values.
+The `Array` constructor throws for negative or fractional numeric lengths.
+
+## First and last elements
+
+For known arrays, readonly arrays and tuples, the rule prefers `first` for an
+indexed read at zero and `last` for `.at(-1)`.
+
+```ts
+items[0]; // first(items)
+items.at(-1); // last(items)
+```
+
+`first` returns a value that can be `undefined`, and replacing `items[0]` with a
+function call can affect narrowing on later reads. The rule offers a suggestion
+for array variables and autofixes fresh expressions such as array literals or
+function results when the replacement preserves the read's type. Writes,
+deletes, optional receivers and calls such as `items[0]()` keep their native
+behavior.
 
 ## Truthy filtering
 

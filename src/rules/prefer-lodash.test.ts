@@ -24,6 +24,150 @@ const ruleTester = new RuleTester({
 
 ruleTester.run("preferLodash", preferLodash, {
     invalid: [
+        ...[
+            "[...Array(4).keys()]",
+            "Array.from(new Array(4).keys())",
+            "new Array(4).fill(0).map((_, index) => index)",
+            "Array(4).fill().map((_, index) => index)",
+        ].map((expression) => ({
+            code: `const result = ${expression};`,
+            errors: [{ messageId: "preferLodash" as const }],
+            output: codeBlock`
+                import { range } from "lodash";
+                const result = range(4);
+            `,
+        })),
+        {
+            code: codeBlock`
+                function indices(length: number) {
+                    return [...Array(length).keys()];
+                }
+            `,
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "range" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { range } from "lodash";
+                            function indices(length: number) {
+                                return range(length);
+                            }
+                        `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: "const result = [].at(-1);",
+            errors: [
+                {
+                    data: { method: "last", review: "" },
+                    messageId: "preferLodash",
+                },
+            ],
+            options: [{ methods: ["last"] }],
+            output: codeBlock`
+                import { last } from "lodash";
+                const result = last([]);
+            `,
+        },
+        {
+            code: codeBlock`
+                import { last as tailElement } from "lodash-es";
+                declare const items: readonly string[];
+                const result = items.at(-1);
+            `,
+            errors: [{ messageId: "preferLodash" }],
+            options: [{ module: "lodash-es" }],
+            output: codeBlock`
+                import { last as tailElement } from "lodash-es";
+                declare const items: readonly string[];
+                const result = tailElement(items);
+            `,
+        },
+        {
+            code: "const result = [undefined, 1][0];",
+            errors: [
+                {
+                    data: { method: "first", review: "" },
+                    messageId: "preferLodash",
+                },
+            ],
+            options: [{ methods: ["first"] }],
+            output: codeBlock`
+                import { first } from "lodash";
+                const result = first([undefined, 1]);
+            `,
+        },
+        {
+            code: codeBlock`
+                declare const items: readonly string[];
+                const result = items[0];
+            `,
+            errors: [
+                {
+                    data: {
+                        method: "first",
+                        review: " Review TypeScript's element type and narrowing before replacing this index.",
+                    },
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "first" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                        import { first } from "lodash";
+                        declare const items: readonly string[];
+                        const result = first(items);
+                    `,
+                        },
+                    ],
+                },
+            ],
+            name: "suggests first when its return type includes undefined",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                declare const items: ({ value: number } | undefined)[];
+                if (items[0]) console.log(items[0].value);
+            `,
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { first } from "lodash";
+                            declare const items: ({ value: number } | undefined)[];
+                            if (first(items)) console.log(items[0].value);
+                        `,
+                        },
+                    ],
+                },
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                            import { first } from "lodash";
+                            declare const items: ({ value: number } | undefined)[];
+                            if (items[0]) console.log(first(items).value);
+                        `,
+                        },
+                    ],
+                },
+            ],
+            name: "does not autofix indexed reads used for control-flow narrowing",
+            output: null,
+        },
         {
             code: "const result = Array.from({ length: 4 }, (_, index) => index);",
             errors: [
@@ -652,6 +796,7 @@ ruleTester.run("preferLodash", preferLodash, {
                 }
             `,
             errors: [{ messageId: "preferLodash" }],
+            options: [{ methods: ["chunk"] }],
             output: codeBlock`
                 import { chunk } from "lodash";
                 const SIZE = 2;
@@ -1878,6 +2023,46 @@ ruleTester.run("preferLodash", preferLodash, {
     ],
     valid: [
         {
+            code: "const result = [1][0] ?? [2].at(-1);",
+            options: [{ methods: ["range"] }],
+        },
+        "[...Array('4').keys()];",
+        "[...Array(4.5).keys()];",
+        "[...Array(4).keys(), 4];",
+        "[...Array(4).keys(sideEffect())];",
+        "Array.from(Array(4).keys(), (index) => index + 1);",
+        "Array(4).fill(sideEffect()).map((_, index) => index);",
+        "Array(4).fill(0, 1).map((_, index) => index);",
+        "Array(4).map((_, index) => index);",
+        "function indices(Array: ArrayConstructor) { return [...Array(4).keys()]; }",
+        "'letters'.at(-1);",
+        "new Uint8Array(2).at(-1);",
+        "[1, 2].at(-2);",
+        "[1, 2].at(-1, sideEffect());",
+        "[1, 2].at?.(-1);",
+        codeBlock`
+            declare const obj: { items: string[] } | undefined;
+            obj?.items.at(-1);
+            obj?.items[0];
+        `,
+        codeBlock`
+            declare const items: number[];
+            items[0] = 1;
+            items[0]++;
+            delete items[0];
+            [items[0]] = [2];
+            ({ value: items[0] = 0 } = { value: 2 });
+            for (items[0] of [1, 2]) {}
+        `,
+        codeBlock`
+            declare const items: (() => void)[];
+            items[0]();
+            items[0]?.();
+            items[0]\`template\`;
+            new (items[0])();
+        `,
+        "({ 0: true })[0];",
+        {
             code: "Array.from({ length: 4 }, (_, index) => index);",
             options: [{ methods: ["uniq"] }],
         },
@@ -2301,7 +2486,12 @@ describe("collection rewrite integration", () => {
                 plugins: {
                     collation: { rules: { "prefer-lodash": preferLodash } },
                 },
-                rules: { "collation/prefer-lodash": "error" },
+                rules: {
+                    "collation/prefer-lodash": [
+                        "error",
+                        { methods: ["sum", "sumBy", "chunk", "groupBy"] },
+                    ],
+                },
             },
         ];
         const options = { filename: path.resolve(__dirname, "../../file.ts") };
