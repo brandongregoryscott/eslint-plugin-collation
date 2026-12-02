@@ -25,6 +25,96 @@ const ruleTester = new RuleTester({
 ruleTester.run("preferLodash", preferLodash, {
     invalid: [
         {
+            code: "const result = Array.from({ length: 4 }, (_, index) => index);",
+            errors: [
+                {
+                    data: { method: "range", review: "" },
+                    messageId: "preferLodash",
+                },
+            ],
+            name: "autofixes an inline Array.from index mapper",
+            output: codeBlock`
+                import { range } from "lodash";
+                const result = range(4);
+            `,
+        },
+        {
+            code: codeBlock`
+                import { range as indices } from "lodash-es";
+                const length = 4;
+                const result = Array.from({ length }).map(function (_, index) {
+                    return index;
+                });
+            `,
+            errors: [
+                {
+                    data: { method: "range", review: "" },
+                    messageId: "preferLodash",
+                },
+            ],
+            name: "autofixes a chained index mapper using an existing alias",
+            options: [{ methods: ["range"], module: "lodash-es" }],
+            output: codeBlock`
+                import { range as indices } from "lodash-es";
+                const length = 4;
+                const result = indices(length);
+            `,
+        },
+        {
+            code: codeBlock`
+                declare const items: readonly string[];
+                const result = Array.from({ length: items.length }, (_, index) => index);
+            `,
+            errors: [
+                {
+                    data: { method: "range", review: "" },
+                    messageId: "preferLodash",
+                },
+            ],
+            name: "autofixes an array length",
+            output: codeBlock`
+                import { range } from "lodash";
+                declare const items: readonly string[];
+                const result = range(items.length);
+            `,
+        },
+        {
+            code: codeBlock`
+                function indices(length: number) {
+                    return Array.from({ length }, (_, index) => index);
+                }
+            `,
+            errors: [
+                {
+                    data: {
+                        method: "range",
+                        review: " Verify the length is a nonnegative integer within the array length limit.",
+                    },
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            data: { method: "range" },
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                                import { range } from "lodash";
+                                function indices(length: number) {
+                                    return range(length);
+                                }
+                            `,
+                        },
+                    ],
+                },
+            ],
+            name: "suggests range for a dynamic number",
+            output: null,
+        },
+        {
+            code: "Array.from({ length: 4 }, (_, index) => /* keep */ index);",
+            errors: [{ messageId: "preferLodash", suggestions: [] }],
+            name: "withholds the range fix when it would discard a comment",
+            output: null,
+        },
+        {
             code: codeBlock`
                 declare const layers: { events: { time: number }[] }[];
                 const result = layers.flatMap(layer => layer.events.map(event => ({
@@ -1787,6 +1877,26 @@ ruleTester.run("preferLodash", preferLodash, {
         },
     ],
     valid: [
+        {
+            code: "Array.from({ length: 4 }, (_, index) => index);",
+            options: [{ methods: ["uniq"] }],
+        },
+        "Array.from({ length: 4 });",
+        "Array.from({ length: 4 }, (_, index) => index + 1);",
+        "Array.from({ length: 4 }, async (_, index) => index);",
+        "Array.from({ length: 4 }, (_, index = 0) => index);",
+        "Array.from({ length: 4 }, function (this: unknown, index) { return index; });",
+        "Array.from({ length: -4 }, (_, index) => index);",
+        "Array.from({ length: 2.5 }, (_, index) => index);",
+        "Array.from({ length: 4, 0: getValue() }, (_, index) => index);",
+        "Array.from({ get length() { return 4; } }, (_, index) => index);",
+        "Array.from?.({ length: 4 }, (_, index) => index);",
+        "Array.from({ length: 4 }).map?.((_, index) => index);",
+        codeBlock`
+            function indices(Array: ArrayConstructor) {
+                return Array.from({ length: 4 }, (_, index) => index);
+            }
+        `,
         {
             code: codeBlock`
                 declare const value: unknown;

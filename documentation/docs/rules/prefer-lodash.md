@@ -22,6 +22,7 @@ It is opt-in and is not part of the recommended or strict configurations.
                 "isEmpty",
                 "sortBy",
                 "uniq",
+                "range",
                 "clamp",
                 "compact",
                 "sum",
@@ -68,6 +69,7 @@ export default [
                         "isEmpty",
                         "sortBy",
                         "uniq",
+                        "range",
                         "clamp",
                         "compact",
                         "sum",
@@ -179,8 +181,25 @@ Array.from(new Set(items)); // uniq(items)
 ```
 
 The rule does not replace a retained `Set`, arbitrary iterables, strings, custom
-`Set`/`Array` bindings, or `Array.from` calls with a mapping function. These have
+`Set`/`Array` bindings, or `Array.from(new Set(...))` calls with a mapping function. These have
 different result or iteration semantics.
+
+## Numeric ranges
+
+The rule prefers `range` when an `Array.from` call over a `{ length }` object
+uses a mapper that returns the index directly. It also recognizes a mapper
+passed to a chained `.map()` call.
+
+```ts
+Array.from({ length: 4 }, (_, index) => index); // range(4)
+Array.from({ length: 4 }).map((_, index) => index); // range(4)
+```
+
+Autofixes apply to known nonnegative integer lengths within JavaScript's array
+length limit, including array and string lengths. For a general `number`, the
+rule offers a suggestion for manual review. Negative lengths produce an empty
+array with `Array.from` and a descending sequence with `range`. Fractional
+lengths round down with `Array.from` and up with `range` for positive values.
 
 ## Truthy filtering
 
