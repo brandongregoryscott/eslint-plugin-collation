@@ -69,5 +69,6 @@ Add `collation` to the plugins and rules section of your `.eslintrc` configurati
 | [collation/prefer-native-private-syntax](https://eslint-plugin-collation.brandonscott.me/docs/rules/prefer-native-private-syntax)       | Prefer native `#private` class members over TypeScript `private` modifier                                      | :wrench:           |
 | [collation/sort-dependency-list](https://eslint-plugin-collation.brandonscott.me/docs/rules/sort-dependency-list)                       | Sorts React dependency lists                                                                                   | :wrench:           |
 | [collation/sort-exports](https://eslint-plugin-collation.brandonscott.me/docs/rules/sort-exports)                                       | Sorts specifiers in an export statement                                                                        | :wrench:           |
+| [collation/sort-module](https://eslint-plugin-collation.brandonscott.me/docs/rules/sort-module)                                         | Enforces a consistent order for module declarations                                                            | :wrench:           |
 
 For documentation and examples for the available rules, see [Rules](https://eslint-plugin-collation.brandonscott.me/docs/rules/)

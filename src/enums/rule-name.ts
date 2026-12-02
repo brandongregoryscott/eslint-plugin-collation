@@ -10,6 +10,7 @@ enum RuleName {
     PreferNativePrivateSyntax = "prefer-native-private-syntax",
     SortDependencyList = "sort-dependency-list",
     SortExports = "sort-exports",
+    SortModule = "sort-module",
 }
 
 export { RuleName };

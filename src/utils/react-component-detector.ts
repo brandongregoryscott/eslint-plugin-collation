@@ -48,7 +48,7 @@ class ReactComponentDetector {
         ) {
             current = current.parent;
 
-            if (this.#componentType(current.typeAnnotation)) {
+            if (this.isComponentType(current.typeAnnotation)) {
                 return true;
             }
         }
@@ -58,7 +58,7 @@ class ReactComponentDetector {
         if (
             isCallExpression(parent) &&
             parent.arguments[0] === current &&
-            this.#reactMember(parent.callee, ["memo", "forwardRef"])
+            this.isComponentWrapper(parent)
         ) {
             return true;
         }
@@ -66,7 +66,7 @@ class ReactComponentDetector {
         if (
             isVariableDeclarator(parent) &&
             isIdentifier(parent.id) &&
-            this.#componentType(parent.id.typeAnnotation?.typeAnnotation)
+            this.isComponentType(parent.id.typeAnnotation?.typeAnnotation)
         ) {
             return true;
         }
@@ -100,11 +100,21 @@ class ReactComponentDetector {
         return false;
     }
 
-    #componentType(node: TSESTree.Node | undefined): boolean {
+    isComponentSuperclass(node: TSESTree.Expression): boolean {
+        return this.#reactMember(node, ["Component", "PureComponent"]);
+    }
+
+    isComponentType(
+        node: null | TSESTree.Node | undefined
+    ): node is TSESTree.TSTypeReference {
         return (
             isTSTypeReference(node) &&
             this.#reactMember(node.typeName, ["FC", "FunctionComponent"])
         );
+    }
+
+    isComponentWrapper(node: TSESTree.CallExpression): boolean {
+        return this.#reactMember(node.callee, ["memo", "forwardRef"]);
     }
 
     #reactMember(node: TSESTree.Node, names: string[]): boolean {
