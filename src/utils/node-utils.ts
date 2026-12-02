@@ -48,6 +48,12 @@ function isCallExpression(
     return node?.type === "CallExpression";
 }
 
+function isChainExpression(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.ChainExpression {
+    return node?.type === "ChainExpression";
+}
+
 function isConditionalExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ConditionalExpression {
@@ -297,6 +303,7 @@ export {
     isBinaryExpression,
     isBlockStatement,
     isCallExpression,
+    isChainExpression,
     isConditionalExpression,
     isExportDefaultDeclaration,
     isExportNamedDeclaration,

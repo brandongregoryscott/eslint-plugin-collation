@@ -12,9 +12,12 @@ import {
     isBinaryExpression,
     isBlockStatement,
     isCallExpression,
+    isChainExpression,
+    isExpressionStatement,
     isFunctionExpression,
     isIdentifier,
     isLiteral,
+    isLogicalExpression,
     isMemberExpression,
     isNewExpression,
     isObjectExpression,
@@ -24,6 +27,7 @@ import {
     isSpreadElement,
     isTSNonNullExpression,
     isUnaryExpression,
+    isVariableDeclarator,
 } from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
 
@@ -1097,7 +1101,7 @@ const preferLodash = createRule<
                 return hasOptionalReceiver(node.expression);
             }
 
-            return node.type === "ChainExpression";
+            return isChainExpression(node);
         }
 
         function indexRead(node: TSESTree.Node): boolean {
@@ -1225,7 +1229,7 @@ const preferLodash = createRule<
                     everyType(
                         typeOf(object),
                         (part) =>
-                            (node.optional && nullish(part)) ||
+                            (node.optional && isNullish(part)) ||
                             (checker.isTupleType(part) &&
                                 (part as ts.TupleTypeReference).target
                                     .minLength > 0)
@@ -1244,25 +1248,21 @@ const preferLodash = createRule<
             const type = typeOf(receiver);
 
             const optionalNull = (part: ts.Type) =>
-                node.optional && nullish(part);
+                node.optional && isNullish(part);
 
             if (!everyType(type, (part) => array(part) || optionalNull(part))) {
                 return;
             }
 
-            const parent =
-                node.parent?.type === "ChainExpression"
-                    ? node.parent.parent
-                    : node.parent;
-            const expression =
-                node.parent?.type === "ChainExpression" ? node.parent : node;
+            const expression = isChainExpression(node.parent)
+                ? node.parent
+                : node;
+            const { parent } = expression;
             const discarded =
-                parent?.type === "ExpressionStatement" ||
-                (parent?.type === "UnaryExpression" &&
-                    parent.operator === "void");
+                isExpressionStatement(parent) ||
+                (isUnaryExpression(parent) && parent.operator === "void");
             const initializer =
-                parent?.type === "VariableDeclarator" &&
-                isIdentifier(parent.id);
+                isVariableDeclarator(parent) && isIdentifier(parent.id);
             const indexed = typeOf(expression);
 
             const accepts = (type: ts.Type) =>
@@ -1271,14 +1271,14 @@ const preferLodash = createRule<
             // A repeated property read can participate in control-flow narrowing.
             const isolated =
                 initializer ||
-                parent?.type === "ReturnStatement" ||
+                isReturnStatement(parent) ||
                 (isArrowFunctionExpression(parent) &&
                     parent.body === expression) ||
                 isArrayExpression(node.object) ||
                 isCallExpression(node.object) ||
                 isNewExpression(node.object);
             const fallback =
-                parent?.type === "LogicalExpression" &&
+                isLogicalExpression(parent) &&
                 parent.operator === "??" &&
                 parent.left === expression &&
                 isLiteral(parent.right) &&
@@ -1303,7 +1303,7 @@ const preferLodash = createRule<
             report(node, method, receiver, canFix);
         }
 
-        function nullish(type: ts.Type): boolean {
+        function isNullish(type: ts.Type): boolean {
             return (
                 type === checker.getNullType() ||
                 type === checker.getUndefinedType()
@@ -1316,7 +1316,7 @@ const preferLodash = createRule<
             optional: boolean
         ): boolean {
             return (
-                (!optional || node.parent?.type === "ChainExpression") &&
+                (!optional || isChainExpression(node.parent)) &&
                 !hasOptionalReceiver(object)
             );
         }
@@ -1341,7 +1341,7 @@ const preferLodash = createRule<
                 supportedReceiver(node, at.object, at.optional) &&
                 everyType(
                     typeOf(at.object),
-                    (part) => array(part) || (at.optional && nullish(part))
+                    (part) => array(part) || (at.optional && isNullish(part))
                 )
             ) {
                 const method = position === 0 ? "first" : "last";

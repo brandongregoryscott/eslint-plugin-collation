@@ -42,20 +42,26 @@ ruleTester.run("preferLodash", preferLodash, {
             `,
         })),
         ...[
-            [
-                "Array.from({ length: 4 }, (_, index) => index + 1)",
-                "range(1, 5)",
-            ],
-            [
-                "Array.from({ length: 4 }, (_, index) => 5 - index)",
-                "range(5, 1, -1)",
-            ],
-            ["Array(4).fill(0).map((_, index) => index * 2)", "range(0, 8, 2)"],
-            [
-                "Array.from({ length: 4 }, (_, index) => index * -2)",
-                "range(-0, -8, -2)",
-            ],
-        ].map(([expression, replacement]) => ({
+            {
+                expression:
+                    "Array.from({ length: 4 }, (_, index) => index + 1)",
+                replacement: "range(1, 5)",
+            },
+            {
+                expression:
+                    "Array.from({ length: 4 }, (_, index) => 5 - index)",
+                replacement: "range(5, 1, -1)",
+            },
+            {
+                expression: "Array(4).fill(0).map((_, index) => index * 2)",
+                replacement: "range(0, 8, 2)",
+            },
+            {
+                expression:
+                    "Array.from({ length: 4 }, (_, index) => index * -2)",
+                replacement: "range(-0, -8, -2)",
+            },
+        ].map(({ expression, replacement }) => ({
             code: `const result = ${expression};`,
             errors: [{ messageId: "preferLodash" as const }],
             output: codeBlock`
@@ -111,16 +117,32 @@ ruleTester.run("preferLodash", preferLodash, {
             output: null,
         })),
         ...[
-            ["items.at(0)", "first(items)", "first"],
-            ["items['at'](-1)", "last(items)", "last"],
-            ["items[0] ?? 'none'", "first(items) ?? 'none'", "first"],
-            ["items.slice(-1)[0] ?? 'none'", "last(items) ?? 'none'", "last"],
-            [
-                "items.slice(0, 1)[0] ?? 'none'",
-                "first(items) ?? 'none'",
-                "first",
-            ],
-        ].map(([expression, replacement, method]) => ({
+            {
+                expression: "items.at(0)",
+                method: "first",
+                replacement: "first(items)",
+            },
+            {
+                expression: "items['at'](-1)",
+                method: "last",
+                replacement: "last(items)",
+            },
+            {
+                expression: "items[0] ?? 'none'",
+                method: "first",
+                replacement: "first(items) ?? 'none'",
+            },
+            {
+                expression: "items.slice(-1)[0] ?? 'none'",
+                method: "last",
+                replacement: "last(items) ?? 'none'",
+            },
+            {
+                expression: "items.slice(0, 1)[0] ?? 'none'",
+                method: "first",
+                replacement: "first(items) ?? 'none'",
+            },
+        ].map(({ expression, method, replacement }) => ({
             code: codeBlock`
                 declare const items: readonly string[];
                 const result = ${expression};
