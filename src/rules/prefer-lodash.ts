@@ -48,6 +48,22 @@ const PREFER_LODASH_METHODS = [
 
 type Method = typeof PREFER_LODASH_METHODS[number];
 
+type PreservedText = { node: TSESTree.Node; text: string };
+
+type LodashArgument = PreservedText | string | TSESTree.Node;
+
+type IndexSequence = {
+    callback?: TSESTree.CallExpressionArgument;
+    start: number;
+    step: number;
+};
+
+type RangeMapping = { mapper: PreservedText } | IndexSequence;
+
+const MAX_ARRAY_LENGTH = 0xffffffff;
+
+const ZERO_BASED_RANGE: IndexSequence = { start: 0, step: 1 };
+
 type PreferLodashOptions = {
     methods?: Method[];
     module?: "lodash-es" | "lodash";
@@ -99,14 +115,15 @@ const preferLodash = createRule<
             );
         }
 
-        function lengthProperty(
+        function propertyName(
             key: TSESTree.Node,
-            computed: boolean
+            computed: boolean,
+            name: string
         ): boolean {
-            return computed
-                ? isLiteral(key) && key.value === "length"
-                : (isIdentifier(key) && key.name === "length") ||
-                      (isLiteral(key) && key.value === "length");
+            return (
+                (!computed && isIdentifier(key) && key.name === name) ||
+                (isLiteral(key) && key.value === name)
+            );
         }
 
         const boxedPrimitiveReview =
@@ -119,35 +136,53 @@ const preferLodash = createRule<
                 " Review function classification and TypeScript narrowing before replacing this typeof check.",
             isNumber: boxedPrimitiveReview,
             isString: boxedPrimitiveReview,
+            last: " Review empty arrays, receiver evaluation and TypeScript's element type before replacing this index.",
             range: " Verify the length is a nonnegative integer within the array length limit.",
             sortBy: " Preserve comparator ordering and mutation when replacing this sort.",
         };
 
+        function reviewFor(method: Method, mapper?: PreservedText): string {
+            return mapper == null
+                ? reviews[method] ?? ""
+                : " Review the length and the extra array allocated before mapping.";
+        }
+
         function report(
             node: TSESTree.Node,
             method: Method,
-            collection: TSESTree.Node,
+            collection: LodashArgument,
             canFix: boolean,
             negate = false,
-            extraArguments: (string | TSESTree.Node)[] = [],
-            canSuggest = true
+            extraArguments: LodashArgument[] = [],
+            canSuggest = true,
+            mapper?: PreservedText
         ) {
+            const args = [collection, ...extraArguments];
+
             const fix = (fixer: RuleFixer) => {
                 const imported = reference(method, node);
-                const argument = [collection, ...extraArguments]
-                    .map((node) => {
-                        if (isString(node)) {
-                            return node;
+                const argument = args
+                    .map((argument) => {
+                        if (isString(argument)) {
+                            return argument;
                         }
 
-                        const text = source.getText(node);
+                        if ("text" in argument) {
+                            return argument.text;
+                        }
 
-                        return isSequenceExpression(node) ? `(${text})` : text;
+                        const text = source.getText(argument);
+
+                        return isSequenceExpression(argument)
+                            ? `(${text})`
+                            : text;
                     })
                     .join(", ");
-                const expression = `${negate ? "!" : ""}${
+                const call = `${negate ? "!" : ""}${
                     imported.expression
                 }(${argument})`;
+                const expression =
+                    mapper == null ? call : `${call}.map(${mapper.text})`;
                 const fixes = [fixer.replaceText(node, expression)];
 
                 if (imported.fix != null) {
@@ -157,9 +192,16 @@ const preferLodash = createRule<
                 return fixes;
             };
 
-            const kept = [collection, ...extraArguments].filter(
-                (argument): argument is TSESTree.Node => !isString(argument)
+            const kept = args.flatMap((argument) =>
+                isString(argument)
+                    ? []
+                    : ["node" in argument ? argument.node : argument]
             );
+
+            if (mapper != null) {
+                kept.push(mapper.node);
+            }
+
             const preservesComments = source
                 .getCommentsInside(node)
                 .every((comment) =>
@@ -173,7 +215,7 @@ const preferLodash = createRule<
             context.report({
                 data: {
                     method,
-                    review: canFix ? "" : reviews[method] ?? "",
+                    review: canFix ? "" : reviewFor(method, mapper),
                 },
                 fix: canFix && preservesComments ? fix : undefined,
                 messageId: "preferLodash",
@@ -309,7 +351,11 @@ const preferLodash = createRule<
             }
 
             if (
-                !lengthProperty(expression.property, expression.computed) ||
+                !propertyName(
+                    expression.property,
+                    expression.computed,
+                    "length"
+                ) ||
                 !everyType(
                     typeOf(expression.object),
                     (type) => array(type) || string(type)
@@ -545,7 +591,8 @@ const preferLodash = createRule<
 
         function memberCall(
             node: TSESTree.Node | undefined,
-            name: string
+            name: string,
+            optionalReceiver = false
         ): TSESTree.MemberExpression | undefined {
             if (!isCallExpression(node) || node.optional) {
                 return undefined;
@@ -554,10 +601,8 @@ const preferLodash = createRule<
             const { callee } = node;
 
             return isMemberExpression(callee) &&
-                !callee.optional &&
-                !callee.computed &&
-                isIdentifier(callee.property) &&
-                callee.property.name === name
+                (!callee.optional || optionalReceiver) &&
+                propertyName(callee.property, callee.computed, name)
                 ? callee
                 : undefined;
         }
@@ -588,9 +633,9 @@ const preferLodash = createRule<
             }
         }
 
-        function returnsIndex(
+        function indexSequence(
             callback: TSESTree.CallExpressionArgument
-        ): boolean {
+        ): IndexSequence | undefined {
             if (
                 (!isArrowFunctionExpression(callback) &&
                     !isFunctionExpression(callback)) ||
@@ -598,7 +643,7 @@ const preferLodash = createRule<
                 callback.generator ||
                 callback.returnType != null
             ) {
-                return false;
+                return undefined;
             }
 
             const [value, index] = callback.params;
@@ -608,21 +653,132 @@ const preferLodash = createRule<
                 const [statement] = body.body;
 
                 if (body.body.length !== 1 || !isReturnStatement(statement)) {
-                    return false;
+                    return undefined;
                 }
 
                 body = statement.argument ?? body;
             }
 
-            return (
-                callback.params.length === 2 &&
-                isIdentifier(value) &&
-                value.name !== "this" &&
-                isIdentifier(index) &&
-                index.typeAnnotation == null &&
-                isIdentifier(body) &&
-                body.name === index.name
+            if (
+                callback.params.length !== 2 ||
+                !isIdentifier(value) ||
+                value.name === "this" ||
+                !isIdentifier(index) ||
+                index.typeAnnotation != null
+            ) {
+                return undefined;
+            }
+
+            const isIndex = (node: TSESTree.Node) =>
+                isIdentifier(node) && node.name === index.name;
+
+            if (isIndex(body)) {
+                return ZERO_BASED_RANGE;
+            }
+
+            if (!isBinaryExpression(body)) {
+                return undefined;
+            }
+
+            const indexOnLeft = isIndex(body.left);
+            const indexOnRight = isIndex(body.right);
+
+            if (indexOnLeft === indexOnRight) {
+                return undefined;
+            }
+
+            const valueOfOperand = literalNumber(
+                indexOnLeft ? body.right : body.left
             );
+
+            if (
+                valueOfOperand == null ||
+                !Number.isSafeInteger(valueOfOperand)
+            ) {
+                return undefined;
+            }
+
+            switch (body.operator) {
+                case "-":
+                    return indexOnLeft
+                        ? { start: 0 - valueOfOperand, step: 1 }
+                        : { start: valueOfOperand, step: -1 };
+                case "*":
+                    return valueOfOperand === 0
+                        ? undefined
+                        : { start: 0 * valueOfOperand, step: valueOfOperand };
+                case "+":
+                    return { start: 0 + valueOfOperand, step: 1 };
+                default:
+                    return undefined;
+            }
+        }
+
+        function rangeMapping(
+            callback: TSESTree.CallExpressionArgument
+        ): RangeMapping | undefined {
+            const sequence = indexSequence(callback);
+
+            if (sequence != null) {
+                return { ...sequence, callback };
+            }
+
+            return mappedIndex(callback);
+        }
+
+        function mappedIndex(
+            callback: TSESTree.CallExpressionArgument
+        ): { mapper: PreservedText } | undefined {
+            if (
+                !isArrowFunctionExpression(callback) ||
+                callback.params.length !== 2
+            ) {
+                return undefined;
+            }
+
+            const [value, index] = callback.params;
+
+            if (
+                !isIdentifier(value) ||
+                !isIdentifier(index) ||
+                index.typeAnnotation != null
+            ) {
+                return undefined;
+            }
+
+            const variables = source.getDeclaredVariables(callback);
+            const unused = variables.find((variable) =>
+                variable.identifiers.includes(value)
+            );
+            const usedIndex = variables.find((variable) =>
+                variable.identifiers.includes(index)
+            );
+            const readsEval = source
+                .getScope(callback)
+                .through.some(({ identifier }) => identifier.name === "eval");
+            const removesComment = source
+                .getCommentsInside(callback)
+                .some(
+                    (comment) =>
+                        comment.range[0] >= value.range[0] &&
+                        comment.range[1] <= index.range[0]
+                );
+
+            if (
+                unused == null ||
+                unused.references.length !== 0 ||
+                usedIndex == null ||
+                usedIndex.references.length === 0 ||
+                readsEval ||
+                removesComment
+            ) {
+                return undefined;
+            }
+
+            const prefix = source.text.slice(callback.range[0], value.range[0]);
+            const suffix = source.text.slice(index.range[0], callback.range[1]);
+
+            return { mapper: { node: callback, text: prefix + suffix } };
         }
 
         function checkRange(node: TSESTree.CallExpression) {
@@ -641,8 +797,12 @@ const preferLodash = createRule<
                     checkRangeKeys(node, first);
                 }
 
-                if (node.arguments.length === 2 && returnsIndex(second)) {
-                    checkRangeFrom(node, first);
+                if (node.arguments.length === 2) {
+                    const sequence = rangeMapping(second);
+
+                    if (sequence != null) {
+                        checkRangeFrom(node, first, sequence);
+                    }
                 }
 
                 return;
@@ -650,17 +810,39 @@ const preferLodash = createRule<
 
             const collection = memberCall(node, "map")?.object;
 
+            if (collection == null || node.arguments.length !== 1) {
+                return;
+            }
+
+            const sequence = rangeMapping(first);
+
+            if (sequence == null) {
+                return;
+            }
+
+            if (isArrayExpression(collection)) {
+                const [element] = collection.elements;
+                const length =
+                    collection.elements.length === 1 && isSpreadElement(element)
+                        ? arrayConstructorLength(element.argument)
+                        : undefined;
+
+                if (length != null) {
+                    reportRange(node, length, sequence);
+                }
+
+                return;
+            }
+
             if (
-                node.arguments.length !== 1 ||
                 !isCallExpression(collection) ||
-                collection.typeArguments != null ||
-                !returnsIndex(first)
+                collection.typeArguments != null
             ) {
                 return;
             }
 
             if (collection.arguments.length === 1 && arrayFrom(collection)) {
-                checkRangeFrom(node, collection.arguments[0]);
+                checkRangeFrom(node, collection.arguments[0], sequence);
 
                 return;
             }
@@ -671,20 +853,30 @@ const preferLodash = createRule<
                 fill != null &&
                 (collection.arguments.length === 0 ||
                     (collection.arguments.length === 1 &&
-                        isLiteral(collection.arguments[0])))
+                        (isLiteral(collection.arguments[0]) ||
+                            literalNumber(collection.arguments[0]) != null)))
             ) {
                 const length = arrayConstructorLength(fill.object);
 
                 if (length != null) {
-                    reportRange(node, length);
+                    reportRange(node, length, sequence);
                 }
             }
         }
 
         function checkRangeFrom(
             node: TSESTree.CallExpression,
-            input: TSESTree.CallExpressionArgument
+            input: TSESTree.CallExpressionArgument,
+            sequence: RangeMapping
         ) {
+            const length = arrayConstructorLength(input);
+
+            if (length != null) {
+                reportRange(node, length, sequence);
+
+                return;
+            }
+
             if (!isObjectExpression(input) || input.properties.length !== 1) {
                 return;
             }
@@ -695,7 +887,7 @@ const preferLodash = createRule<
                 !isProperty(property) ||
                 property.kind !== "init" ||
                 property.method ||
-                !lengthProperty(property.key, property.computed)
+                !propertyName(property.key, property.computed, "length")
             ) {
                 return;
             }
@@ -709,6 +901,7 @@ const preferLodash = createRule<
             reportRange(
                 node,
                 property.value,
+                sequence,
                 shorthand == null
                     ? undefined
                     : checker.getTypeOfSymbolAtLocation(shorthand, tsProperty)
@@ -757,16 +950,19 @@ const preferLodash = createRule<
         function reportRange(
             node: TSESTree.Node,
             length: TSESTree.Node,
+            sequence: RangeMapping = ZERO_BASED_RANGE,
             type = typeOf(length)
         ) {
             const literal = literalNumber(length);
 
             const validLength = (value: number) =>
-                Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
+                Number.isInteger(value) &&
+                value >= 0 &&
+                value <= MAX_ARRAY_LENGTH;
 
             if (literal != null) {
                 if (validLength(literal)) {
-                    report(node, "range", length, true);
+                    reportSequence(node, length, sequence, literal, true);
                 }
 
                 return;
@@ -789,13 +985,100 @@ const preferLodash = createRule<
             const arrayOrStringLength =
                 isMemberExpression(length) &&
                 !length.optional &&
-                lengthProperty(length.property, length.computed) &&
+                propertyName(length.property, length.computed, "length") &&
                 everyType(
                     typeOf(length.object),
                     (part) => array(part) || string(part)
                 );
 
-            report(node, "range", length, knownLength || arrayOrStringLength);
+            reportSequence(
+                node,
+                length,
+                sequence,
+                undefined,
+                knownLength || arrayOrStringLength
+            );
+        }
+
+        function reportSequence(
+            node: TSESTree.Node,
+            length: TSESTree.Node,
+            mapping: RangeMapping,
+            literal: number | undefined,
+            canFix: boolean
+        ) {
+            if ("mapper" in mapping) {
+                report(
+                    node,
+                    "range",
+                    length,
+                    false,
+                    false,
+                    [],
+                    true,
+                    mapping.mapper
+                );
+
+                return;
+            }
+
+            const { start, step } = mapping;
+
+            if (Object.is(start, 0) && step === 1) {
+                report(node, "range", length, canFix);
+
+                return;
+            }
+
+            // Range adds the step repeatedly. Bound the product and the end
+            // so both the mapper and range use exact integer arithmetic.
+            if (
+                Math.abs(start) +
+                    (literal ?? MAX_ARRAY_LENGTH) * Math.abs(step) >
+                Number.MAX_SAFE_INTEGER
+            ) {
+                const fallback =
+                    mapping.callback == null
+                        ? undefined
+                        : mappedIndex(mapping.callback);
+
+                if (fallback != null) {
+                    report(
+                        node,
+                        "range",
+                        length,
+                        false,
+                        false,
+                        [],
+                        true,
+                        fallback.mapper
+                    );
+                }
+
+                return;
+            }
+
+            const startText = Object.is(start, -0) ? "-0" : String(start);
+            const lengthText = source.getText(length);
+            const count =
+                isIdentifier(length) || isMemberExpression(length)
+                    ? lengthText
+                    : `(${lengthText})`;
+            const magnitude =
+                Math.abs(step) === 1 ? count : `${count} * ${Math.abs(step)}`;
+            const computedEnd =
+                start === 0 && step > 0
+                    ? magnitude
+                    : `${startText} ${step < 0 ? "-" : "+"} ${magnitude}`;
+            const endText =
+                literal != null && source.getCommentsInside(length).length === 0
+                    ? String(start + literal * step)
+                    : computedEnd;
+
+            report(node, "range", startText, canFix, false, [
+                { node: length, text: endText },
+                ...(step === 1 ? [] : [String(step)]),
+            ]);
         }
 
         function hasOptionalReceiver(node: TSESTree.Node): boolean {
@@ -822,6 +1105,7 @@ const preferLodash = createRule<
 
             switch (parent?.type) {
                 case "ArrayPattern":
+                case "ChainExpression":
                 case "ObjectPattern":
                 case "RestElement":
                 case "TSAsExpression":
@@ -856,69 +1140,215 @@ const preferLodash = createRule<
             }
         }
 
-        function checkFirst(node: TSESTree.MemberExpression) {
+        function checkIndexedElement(node: TSESTree.MemberExpression) {
             if (
-                !methods.has("first") ||
                 !node.computed ||
-                !isLiteral(node.property) ||
-                (node.property.value !== 0 && node.property.value !== "0") ||
+                (!methods.has("first") && !methods.has("last")) ||
                 node.object.type === "Super" ||
-                hasOptionalReceiver(node) ||
+                !supportedReceiver(node, node.object, node.optional) ||
                 !indexRead(node)
             ) {
                 return;
             }
 
-            const type = typeOf(node.object);
+            const { object, property } = node;
+            const zero =
+                literalNumber(property) === 0 ||
+                (isLiteral(property) && property.value === "0");
 
-            if (!everyType(type, array)) {
+            if (zero) {
+                const slice = memberCall(object, "slice");
+
+                if (
+                    slice != null &&
+                    slice.object.type !== "Super" &&
+                    isCallExpression(object)
+                ) {
+                    const [start, end] = object.arguments;
+                    const sliceFirst =
+                        object.arguments.length === 2 &&
+                        literalNumber(start) === 0 &&
+                        literalNumber(end) === 1;
+                    const sliceLast =
+                        object.arguments.length === 1 &&
+                        literalNumber(start) === -1;
+                    const method = sliceLast ? "last" : "first";
+
+                    if (
+                        (sliceFirst || sliceLast) &&
+                        methods.has(method) &&
+                        everyType(typeOf(slice.object), array)
+                    ) {
+                        reportIndexed(node, method, slice.object, true);
+
+                        return;
+                    }
+                }
+
+                if (methods.has("first")) {
+                    reportIndexed(node, "first", object, true);
+                }
+
                 return;
             }
 
-            const indexed = typeOf(node);
+            if (
+                !methods.has("last") ||
+                !isBinaryExpression(property) ||
+                property.operator !== "-" ||
+                literalNumber(property.right) !== 1 ||
+                !isMemberExpression(property.left) ||
+                property.left.optional ||
+                !propertyName(
+                    property.left.property,
+                    property.left.computed,
+                    "length"
+                )
+            ) {
+                return;
+            }
+
+            const lengthReceiver = property.left.object;
+            const sameBinding =
+                isIdentifier(object) &&
+                isIdentifier(lengthReceiver) &&
+                object.name === lengthReceiver.name;
+
+            if (
+                sameBinding ||
+                (isMemberExpression(object) &&
+                    isMemberExpression(lengthReceiver) &&
+                    source.getText(object) === source.getText(lengthReceiver))
+            ) {
+                const nonempty =
+                    sameBinding &&
+                    everyType(
+                        typeOf(object),
+                        (part) =>
+                            (node.optional && nullish(part)) ||
+                            (checker.isTupleType(part) &&
+                                (part as ts.TupleTypeReference).target
+                                    .minLength > 0)
+                    );
+
+                reportIndexed(node, "last", object, nonempty);
+            }
+        }
+
+        function reportIndexed(
+            node: TSESTree.MemberExpression,
+            method: "first" | "last",
+            receiver: TSESTree.Expression,
+            safeRead: boolean
+        ) {
+            const type = typeOf(receiver);
+
+            const optionalNull = (part: ts.Type) =>
+                node.optional && nullish(part);
+
+            if (!everyType(type, (part) => array(part) || optionalNull(part))) {
+                return;
+            }
+
+            const parent =
+                node.parent?.type === "ChainExpression"
+                    ? node.parent.parent
+                    : node.parent;
+            const expression =
+                node.parent?.type === "ChainExpression" ? node.parent : node;
+            const discarded =
+                parent?.type === "ExpressionStatement" ||
+                (parent?.type === "UnaryExpression" &&
+                    parent.operator === "void");
+            const initializer =
+                parent?.type === "VariableDeclarator" &&
+                isIdentifier(parent.id);
+            const indexed = typeOf(expression);
+
+            const accepts = (type: ts.Type) =>
+                checker.isTypeAssignableTo(type, indexed);
+
             // A repeated property read can participate in control-flow narrowing.
-            const fresh =
+            const isolated =
+                initializer ||
+                parent?.type === "ReturnStatement" ||
+                (isArrowFunctionExpression(parent) &&
+                    parent.body === expression) ||
                 isArrayExpression(node.object) ||
                 isCallExpression(node.object) ||
                 isNewExpression(node.object);
+            const fallback =
+                parent?.type === "LogicalExpression" &&
+                parent.operator === "??" &&
+                parent.left === expression &&
+                isLiteral(parent.right) &&
+                accepts(typeOf(parent.right));
+            const typeCompatible = everyType(type, (part) => {
+                if (optionalNull(part)) {
+                    return true;
+                }
+
+                const element = part.getNumberIndexType();
+
+                return element != null && accepts(element);
+            });
             const canFix =
-                fresh &&
-                checker.isTypeAssignableTo(
-                    checker.getUndefinedType(),
-                    indexed
-                ) &&
-                everyType(type, (part) => {
-                    const element = part.getNumberIndexType();
+                safeRead &&
+                (discarded ||
+                    (typeCompatible &&
+                        (fallback ||
+                            (isolated &&
+                                accepts(checker.getUndefinedType())))));
 
-                    return (
-                        element != null &&
-                        checker.isTypeAssignableTo(element, indexed)
-                    );
-                });
-
-            report(node, "first", node.object, canFix);
+            report(node, method, receiver, canFix);
         }
 
-        function checkLast(node: TSESTree.CallExpression) {
+        function nullish(type: ts.Type): boolean {
+            return (
+                type === checker.getNullType() ||
+                type === checker.getUndefinedType()
+            );
+        }
+
+        function supportedReceiver(
+            node: TSESTree.Node,
+            object: TSESTree.Node,
+            optional: boolean
+        ): boolean {
+            return (
+                (!optional || node.parent?.type === "ChainExpression") &&
+                !hasOptionalReceiver(object)
+            );
+        }
+
+        function checkAt(node: TSESTree.CallExpression) {
             if (
-                !methods.has("last") ||
+                (!methods.has("first") && !methods.has("last")) ||
                 node.arguments.length !== 1 ||
                 node.typeArguments != null
             ) {
                 return;
             }
 
-            const at = memberCall(node, "at");
+            const at = memberCall(node, "at", true);
             const [index] = node.arguments;
+            const position = literalNumber(index);
 
             if (
                 at != null &&
                 at.object.type !== "Super" &&
-                !hasOptionalReceiver(at.object) &&
-                literalNumber(index) === -1 &&
-                everyType(typeOf(at.object), array)
+                (position === 0 || position === -1) &&
+                supportedReceiver(node, at.object, at.optional) &&
+                everyType(
+                    typeOf(at.object),
+                    (part) => array(part) || (at.optional && nullish(part))
+                )
             ) {
-                report(node, "last", at.object, true);
+                const method = position === 0 ? "first" : "last";
+
+                if (methods.has(method)) {
+                    report(node, method, at.object, true);
+                }
             }
         }
 
@@ -1088,7 +1518,7 @@ const preferLodash = createRule<
             checkSort(node);
             checkUniqueFrom(node);
             checkRange(node);
-            checkLast(node);
+            checkAt(node);
             checkCompact(node);
             checkClamp(node);
         }
@@ -1101,7 +1531,7 @@ const preferLodash = createRule<
             },
             CallExpression: checkCall,
             ForStatement: collections.checkChunk,
-            MemberExpression: checkFirst,
+            MemberExpression: checkIndexedElement,
         };
     },
     defaultOptions: [

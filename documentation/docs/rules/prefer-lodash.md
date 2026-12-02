@@ -190,18 +190,23 @@ different result or iteration semantics.
 
 ## Numeric ranges
 
-The rule prefers `range` when an `Array.from` call over a `{ length }` object
-uses a mapper that returns the index directly. It also recognizes a mapper
-passed to a chained `.map()` call.
+The rule prefers `range` when an `Array.from` or `.map()` call generates numbers
+from the index of an array of a given length. Mappers can return the index
+directly, add or subtract an integer literal, or multiply by a nonzero integer
+literal. The replacement must keep all arithmetic within the safe integer range.
 
 ```ts
 Array.from({ length: 4 }, (_, index) => index); // range(4)
 Array.from({ length: 4 }).map((_, index) => index); // range(4)
+Array.from({ length: 4 }, (_, index) => index + 1); // range(1, 5)
+Array.from({ length: 4 }, (_, index) => 5 - index); // range(5, 1, -1)
+Array.from(Array(4), (_, index) => index); // range(4)
 [...Array(4).keys()]; // range(4)
 Array.from(new Array(4).keys()); // range(4)
 Array(4)
     .fill(0)
     .map((_, index) => index); // range(4)
+[...Array(4)].map((_, index) => index * 2); // range(0, 8, 2)
 ```
 
 Autofixes apply to known nonnegative integer lengths within JavaScript's array
@@ -211,22 +216,31 @@ array with `Array.from` and a descending sequence with `range`. Fractional
 lengths round down with `Array.from` and up with `range` for positive values.
 The `Array` constructor throws for negative or fractional numeric lengths.
 
+Other arrow mappers that use only the index offer a `range(length).map(...)`
+suggestion. The suggestion keeps the mapper body, including its index
+arithmetic, and calls out the additional array allocation.
+
 ## First and last elements
 
-For known arrays, readonly arrays and tuples, the rule prefers `first` for an
-indexed read at zero and `last` for `.at(-1)`.
+For known arrays, readonly arrays and tuples, the rule prefers `first` for reads
+at index zero and `last` for reads at the final index.
 
 ```ts
 items[0]; // first(items)
+items.at(0); // first(items)
 items.at(-1); // last(items)
+items[items.length - 1]; // last(items)
+items.slice(-1)[0]; // last(items)
 ```
 
-`first` returns a value that can be `undefined`, and replacing `items[0]` with a
-function call can affect narrowing on later reads. The rule offers a suggestion
-for array variables and autofixes fresh expressions such as array literals or
-function results when the replacement preserves the read's type. Writes,
-deletes, optional receivers and calls such as `items[0]()` keep their native
-behavior.
+`.at(0)` and `.at(-1)` support autofixes, including terminal optional reads such
+as `items?.at(-1)`. Indexed reads support autofixes when the result is discarded
+or the replacement preserves the surrounding type and narrowing, for example
+`items[0] ?? ""` for a string array. Other indexed reads offer a suggestion
+for manual review. This includes
+`items[items.length - 1]` when the array might be empty, since the original
+expression can read a custom `"-1"` property. Indexed writes, deletes, and calls
+such as `items[0]()` keep their native behavior.
 
 ## Truthy filtering
 

@@ -29,6 +29,10 @@ ruleTester.run("preferLodash", preferLodash, {
             "Array.from(new Array(4).keys())",
             "new Array(4).fill(0).map((_, index) => index)",
             "Array(4).fill().map((_, index) => index)",
+            "[...Array(4)].map((_, index) => index)",
+            "Array.from(Array(4), (_, index) => index)",
+            "Array['from']({ length: 4 }, (_, index) => index)",
+            "Array(4).fill(-1).map((_, index) => index)",
         ].map((expression) => ({
             code: `const result = ${expression};`,
             errors: [{ messageId: "preferLodash" as const }],
@@ -37,6 +41,180 @@ ruleTester.run("preferLodash", preferLodash, {
                 const result = range(4);
             `,
         })),
+        ...[
+            [
+                "Array.from({ length: 4 }, (_, index) => index + 1)",
+                "range(1, 5)",
+            ],
+            [
+                "Array.from({ length: 4 }, (_, index) => 5 - index)",
+                "range(5, 1, -1)",
+            ],
+            ["Array(4).fill(0).map((_, index) => index * 2)", "range(0, 8, 2)"],
+            [
+                "Array.from({ length: 4 }, (_, index) => index * -2)",
+                "range(-0, -8, -2)",
+            ],
+        ].map(([expression, replacement]) => ({
+            code: `const result = ${expression};`,
+            errors: [{ messageId: "preferLodash" as const }],
+            output: codeBlock`
+                import { range } from "lodash";
+                const result = ${replacement};
+            `,
+        })),
+        {
+            code: codeBlock`
+                function indices(length: number) {
+                    return Array.from({ length }, (_, index) => 1 + index);
+                }
+            `,
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                        import { range } from "lodash";
+                        function indices(length: number) {
+                            return range(1, 1 + length);
+                        }
+                    `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        ...[
+            'index.toString().padStart(15, "0")',
+            "index + 0.5",
+            "9007199254740991 * index",
+            "{ return compute(index); }",
+        ].map((body) => ({
+            code: `const result = Array.from({ length: 4 }, (_unused, index) => ${body});`,
+            errors: [
+                {
+                    messageId: "preferLodash" as const,
+                    suggestions: [
+                        {
+                            messageId: "reviewReplacement" as const,
+                            output: codeBlock`
+                        import { range } from "lodash";
+                        const result = range(4).map((index) => ${body});
+                    `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        })),
+        ...[
+            ["items.at(0)", "first(items)", "first"],
+            ["items['at'](-1)", "last(items)", "last"],
+            ["items[0] ?? 'none'", "first(items) ?? 'none'", "first"],
+            ["items.slice(-1)[0] ?? 'none'", "last(items) ?? 'none'", "last"],
+            [
+                "items.slice(0, 1)[0] ?? 'none'",
+                "first(items) ?? 'none'",
+                "first",
+            ],
+        ].map(([expression, replacement, method]) => ({
+            code: codeBlock`
+                declare const items: readonly string[];
+                const result = ${expression};
+            `,
+            errors: [{ messageId: "preferLodash" as const }],
+            output: codeBlock`
+                import { ${method} } from "lodash";
+                declare const items: readonly string[];
+                const result = ${replacement};
+            `,
+        })),
+        {
+            code: codeBlock`
+                declare const items: readonly string[] | undefined;
+                const start = items?.[0];
+            `,
+            errors: [{ messageId: "preferLodash" }],
+            output: codeBlock`
+                import { first } from "lodash";
+                declare const items: readonly string[] | undefined;
+                const start = first(items);
+            `,
+        },
+        {
+            code: codeBlock`
+                declare const items: readonly string[] | undefined;
+                const end = items?.at(-1);
+            `,
+            errors: [{ messageId: "preferLodash" }],
+            output: codeBlock`
+                import { last } from "lodash";
+                declare const items: readonly string[] | undefined;
+                const end = last(items);
+            `,
+        },
+        {
+            code: codeBlock`
+                declare const items: (string | undefined)[];
+                const result: string | undefined = items[0];
+            `,
+            errors: [{ messageId: "preferLodash" }],
+            output: codeBlock`
+                import { first } from "lodash";
+                declare const items: (string | undefined)[];
+                const result: string | undefined = first(items);
+            `,
+        },
+        {
+            code: codeBlock`
+                declare const items: string[];
+                const result: string | undefined = items[0];
+                result.trim();
+            `,
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                        import { first } from "lodash";
+                        declare const items: string[];
+                        const result: string | undefined = first(items);
+                        result.trim();
+                    `,
+                        },
+                    ],
+                },
+            ],
+            name: "keeps an indexed initializer as a suggestion when its result can narrow",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                declare const items: string[];
+                const result = items[items.length - 1];
+            `,
+            errors: [
+                {
+                    messageId: "preferLodash",
+                    suggestions: [
+                        {
+                            messageId: "reviewReplacement",
+                            output: codeBlock`
+                        import { last } from "lodash";
+                        declare const items: string[];
+                        const result = last(items);
+                    `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
         {
             code: codeBlock`
                 function indices(length: number) {
@@ -2067,8 +2245,17 @@ ruleTester.run("preferLodash", preferLodash, {
             options: [{ methods: ["uniq"] }],
         },
         "Array.from({ length: 4 });",
-        "Array.from({ length: 4 }, (_, index) => index + 1);",
-        "Array.from({ length: 4 }, async (_, index) => index);",
+        "Array.from({ length: 4 }, (value, index) => use(value, index));",
+        "Array.from({ length: 4 }, (_, index) => eval('_') + index);",
+        "Array.from({ length: 4 }, (_, /* keep */ index) => index + offset);",
+        "Array.from({ length: 4 }, () => random());",
+        "Array.from(Array('4'), (_, index) => index);",
+        codeBlock`
+            declare const items: { name: string }[] | undefined;
+            items?.[0].name;
+            items?.at(-1).name;
+        `,
+        "Array.from({ length: 4 }, async (value, index) => use(value, index));",
         "Array.from({ length: 4 }, (_, index = 0) => index);",
         "Array.from({ length: 4 }, function (this: unknown, index) { return index; });",
         "Array.from({ length: -4 }, (_, index) => index);",
