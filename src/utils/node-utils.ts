@@ -54,6 +54,18 @@ function isChainExpression(
     return node?.type === "ChainExpression";
 }
 
+function isClassDeclaration(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.ClassDeclaration {
+    return node?.type === "ClassDeclaration";
+}
+
+function isClassExpression(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.ClassExpression {
+    return node?.type === "ClassExpression";
+}
+
 function isConditionalExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ConditionalExpression {
@@ -64,6 +76,12 @@ function isDecorator(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.Decorator {
     return node?.type === "Decorator";
+}
+
+function isExportAllDeclaration(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.ExportAllDeclaration {
+    return node?.type === "ExportAllDeclaration";
 }
 
 function isExportDefaultDeclaration(
@@ -82,6 +100,12 @@ function isExpressionStatement(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ExpressionStatement {
     return node?.type === "ExpressionStatement";
+}
+
+function isFunctionDeclaration(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.FunctionDeclaration {
+    return node?.type === "FunctionDeclaration";
 }
 
 function isFunctionExpression(
@@ -246,6 +270,36 @@ function isTSAsExpression(
     return node?.type === "TSAsExpression";
 }
 
+function isTSDeclareFunction(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSDeclareFunction {
+    return node?.type === "TSDeclareFunction";
+}
+
+function isTSEnumDeclaration(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSEnumDeclaration {
+    return node?.type === "TSEnumDeclaration";
+}
+
+function isTSExportAssignment(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSExportAssignment {
+    return node?.type === "TSExportAssignment";
+}
+
+function isTSImportEqualsDeclaration(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSImportEqualsDeclaration {
+    return node?.type === "TSImportEqualsDeclaration";
+}
+
+function isTSInterfaceDeclaration(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSInterfaceDeclaration {
+    return node?.type === "TSInterfaceDeclaration";
+}
+
 function isTSMethodSignature(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSMethodSignature {
@@ -258,10 +312,22 @@ function isTSModuleBlock(
     return node?.type === "TSModuleBlock";
 }
 
+function isTSNamespaceExportDeclaration(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSNamespaceExportDeclaration {
+    return node?.type === "TSNamespaceExportDeclaration";
+}
+
 function isTSNonNullExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSNonNullExpression {
     return node?.type === "TSNonNullExpression";
+}
+
+function isTSParameterProperty(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSParameterProperty {
+    return node?.type === "TSParameterProperty";
 }
 
 function isTSQualifiedName(
@@ -280,6 +346,12 @@ function isTSThisType(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSThisType {
     return node?.type === "TSThisType";
+}
+
+function isTSTypeAliasDeclaration(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSTypeAliasDeclaration {
+    return node?.type === "TSTypeAliasDeclaration";
 }
 
 function isTSTypeAssertion(
@@ -328,11 +400,15 @@ export {
     isBlockStatement,
     isCallExpression,
     isChainExpression,
+    isClassDeclaration,
+    isClassExpression,
     isConditionalExpression,
     isDecorator,
+    isExportAllDeclaration,
     isExportDefaultDeclaration,
     isExportNamedDeclaration,
     isExpressionStatement,
+    isFunctionDeclaration,
     isFunctionExpression,
     isIdentifier,
     isImportDeclaration,
@@ -360,12 +436,20 @@ export {
     isThisExpression,
     isTSAbstractMethodDefinition,
     isTSAsExpression,
+    isTSDeclareFunction,
+    isTSEnumDeclaration,
+    isTSExportAssignment,
+    isTSImportEqualsDeclaration,
+    isTSInterfaceDeclaration,
     isTSMethodSignature,
     isTSModuleBlock,
+    isTSNamespaceExportDeclaration,
     isTSNonNullExpression,
+    isTSParameterProperty,
     isTSQualifiedName,
     isTSSatisfiesExpression,
     isTSThisType,
+    isTSTypeAliasDeclaration,
     isTSTypeAssertion,
     isTSTypeLiteral,
     isTSTypeReference,

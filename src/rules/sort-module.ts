@@ -6,6 +6,33 @@ import {
     reorderStatements,
     unwrapExpression,
 } from "../utils/module-order-fixer";
+import {
+    isArrowFunctionExpression,
+    isAssignmentPattern,
+    isCallExpression,
+    isClassDeclaration,
+    isClassExpression,
+    isExportAllDeclaration,
+    isExportDefaultDeclaration,
+    isExportNamedDeclaration,
+    isExpressionStatement,
+    isFunctionDeclaration,
+    isFunctionExpression,
+    isIdentifier,
+    isImportDeclaration,
+    isMethodDefinition,
+    isSpreadElement,
+    isTSDeclareFunction,
+    isTSEnumDeclaration,
+    isTSExportAssignment,
+    isTSImportEqualsDeclaration,
+    isTSInterfaceDeclaration,
+    isTSNamespaceExportDeclaration,
+    isTSParameterProperty,
+    isTSTypeAliasDeclaration,
+    isTSTypeReference,
+    isVariableDeclaration,
+} from "../utils/node-utils";
 import { ReactComponentDetector } from "../utils/react-component-detector";
 import { createRule } from "../utils/rule-utils";
 
@@ -32,29 +59,20 @@ type PrimaryCandidate = {
 };
 
 enum Section {
-    Imports,
-    PrimaryTypes,
-    Types,
-    Constants,
-    Primary,
-    Utilities,
-    Exports,
+    Imports = "imports",
+    PrimaryTypes = "primary types",
+    Types = "types and interfaces",
+    Constants = "module-level constants and variables",
+    Primary = "primary declarations",
+    Utilities = "utilities",
+    Exports = "exports",
 }
 
-const SECTION_NAMES = [
-    "imports",
-    "primary types",
-    "types and interfaces",
-    "module-level constants and variables",
-    "primary declarations",
-    "utilities",
-    "exports",
-];
+const SECTION_ORDER = Object.values(Section);
 
 function localDeclaration(node: ModuleStatement): TSESTree.Node {
     if (
-        (node.type === "ExportNamedDeclaration" ||
-            node.type === "ExportDefaultDeclaration") &&
+        (isExportNamedDeclaration(node) || isExportDefaultDeclaration(node)) &&
         node.declaration != null
     ) {
         return node.declaration;
@@ -64,8 +82,7 @@ function localDeclaration(node: ModuleStatement): TSESTree.Node {
 }
 
 function typeName(type: null | TSESTree.Node | undefined) {
-    return type?.type === "TSTypeReference" &&
-        type.typeName.type === "Identifier"
+    return isTSTypeReference(type) && isIdentifier(type.typeName)
         ? [type.typeName]
         : [];
 }
@@ -74,10 +91,12 @@ function callableContract(node: Signature, component: boolean) {
     const parameters = component ? node.params.slice(0, 1) : node.params;
 
     return parameters.flatMap((param) => {
-        const parameter =
-            param.type === "TSParameterProperty" ? param.parameter : param;
-        const binding =
-            parameter.type === "AssignmentPattern" ? parameter.left : parameter;
+        const parameter = isTSParameterProperty(param)
+            ? param.parameter
+            : param;
+        const binding = isAssignmentPattern(parameter)
+            ? parameter.left
+            : parameter;
 
         return typeName(
             "typeAnnotation" in binding
@@ -89,7 +108,7 @@ function callableContract(node: Signature, component: boolean) {
 
 function classContract(node: Class, detector: ReactComponentDetector) {
     const interfaces = (node.implements ?? []).flatMap(({ expression }) =>
-        expression.type === "Identifier" ? [expression] : []
+        isIdentifier(expression) ? [expression] : []
     );
 
     if (
@@ -101,7 +120,7 @@ function classContract(node: Class, detector: ReactComponentDetector) {
 
     const constructor = node.body.body.find(
         (member): member is TSESTree.MethodDefinition =>
-            member.type === "MethodDefinition" && member.kind === "constructor"
+            isMethodDefinition(member) && member.kind === "constructor"
     );
 
     return [
@@ -118,10 +137,7 @@ function callableExpression(
 ): CallableContract | undefined {
     const node = unwrapExpression(expression);
 
-    if (
-        node.type === "ArrowFunctionExpression" ||
-        node.type === "FunctionExpression"
-    ) {
+    if (isArrowFunctionExpression(node) || isFunctionExpression(node)) {
         const component = detector.isComponent(node);
         const assertedType =
             "typeAnnotation" in expression
@@ -138,10 +154,10 @@ function callableExpression(
         return { component, contract };
     }
 
-    if (node.type === "CallExpression" && detector.isComponentWrapper(node)) {
+    if (isCallExpression(node) && detector.isComponentWrapper(node)) {
         const [argument] = node.arguments;
         const inner =
-            argument == null || argument.type === "SpreadElement"
+            argument == null || isSpreadElement(argument)
                 ? undefined
                 : callableExpression(argument, detector);
         const generics = node.typeArguments?.params ?? [];
@@ -162,7 +178,7 @@ function candidates(
 ): PrimaryCandidate[] {
     const declaration = localDeclaration(node);
 
-    if (declaration.type === "ClassDeclaration") {
+    if (isClassDeclaration(declaration)) {
         return [
             {
                 contract: classContract(declaration, detector),
@@ -174,8 +190,8 @@ function candidates(
     }
 
     if (
-        declaration.type === "FunctionDeclaration" ||
-        declaration.type === "TSDeclareFunction"
+        isFunctionDeclaration(declaration) ||
+        isTSDeclareFunction(declaration)
     ) {
         const component = detector.isComponent(declaration);
 
@@ -189,7 +205,7 @@ function candidates(
         ];
     }
 
-    if (declaration.type === "VariableDeclaration") {
+    if (isVariableDeclaration(declaration)) {
         if (
             declaration.kind === "using" ||
             declaration.kind === "await using"
@@ -201,13 +217,13 @@ function candidates(
             declaration.declarations;
 
         return declarators.flatMap<PrimaryCandidate>(({ id, init }) => {
-            if (id.type !== "Identifier" || init == null) {
+            if (!isIdentifier(id) || init == null) {
                 return [];
             }
 
             const initializer = unwrapExpression(init);
 
-            if (initializer.type === "ClassExpression") {
+            if (isClassExpression(initializer)) {
                 return [
                     {
                         contract: classContract(initializer, detector),
@@ -245,7 +261,7 @@ function candidates(
         });
     }
 
-    if (node.type === "ExportDefaultDeclaration") {
+    if (isExportDefaultDeclaration(node)) {
         const callable = callableExpression(node.declaration, detector);
 
         if (callable != null) {
@@ -262,21 +278,18 @@ function exportedFunctions(body: ModuleStatement[]) {
 
     for (const node of body) {
         if (
-            node.type === "ExportDefaultDeclaration" &&
-            node.declaration.type === "Identifier"
+            isExportDefaultDeclaration(node) &&
+            isIdentifier(node.declaration)
         ) {
             defaults.add(node.declaration.name);
         }
 
-        if (
-            node.type === "TSExportAssignment" &&
-            node.expression.type === "Identifier"
-        ) {
+        if (isTSExportAssignment(node) && isIdentifier(node.expression)) {
             defaults.add(node.expression.name);
         }
 
         if (
-            node.type !== "ExportNamedDeclaration" ||
+            !isExportNamedDeclaration(node) ||
             node.exportKind === "type" ||
             node.source != null
         ) {
@@ -289,8 +302,9 @@ function exportedFunctions(body: ModuleStatement[]) {
             }
 
             const { exported, local } = specifier;
-            const name =
-                exported.type === "Identifier" ? exported.name : exported.value;
+            const name = isIdentifier(exported)
+                ? exported.name
+                : exported.value;
 
             (name === "default" ? defaults : named).add(local.name);
         }
@@ -308,7 +322,7 @@ function choosePrimary(
     const all = body.flatMap((node) => candidates(node, detector));
     const defaultEntries = all.filter(
         ({ name, node }) =>
-            node.type === "ExportDefaultDeclaration" ||
+            isExportDefaultDeclaration(node) ||
             (name != null && defaults.has(name))
     );
 
@@ -318,8 +332,7 @@ function choosePrimary(
 
     const exported = all.filter(
         ({ name, node }) =>
-            node.type === "ExportNamedDeclaration" ||
-            (name != null && named.has(name))
+            isExportNamedDeclaration(node) || (name != null && named.has(name))
     );
     const eligible = exported.length > 0 ? exported : all;
     const structural = eligible.filter(({ strong }) => strong);
@@ -353,9 +366,9 @@ function isUtilityVariable(node: TSESTree.VariableDeclaration) {
         const expression = unwrapExpression(init);
 
         return (
-            expression.type === "ArrowFunctionExpression" ||
-            expression.type === "FunctionExpression" ||
-            expression.type === "ClassExpression"
+            isArrowFunctionExpression(expression) ||
+            isFunctionExpression(expression) ||
+            isClassExpression(expression)
         );
     });
 }
@@ -370,42 +383,54 @@ function sectionOf(
         return Section.Primary;
     }
 
-    switch (declaration.type) {
-        case "ClassDeclaration":
-        case "FunctionDeclaration":
-        case "TSDeclareFunction":
-            return Section.Utilities;
-        case "ImportDeclaration":
-        case "TSImportEqualsDeclaration":
-            return Section.Imports;
-        case "TSEnumDeclaration":
-            return Section.Constants;
-        case "TSInterfaceDeclaration":
-        case "TSTypeAliasDeclaration":
-            return primary.types.has(declaration)
-                ? Section.PrimaryTypes
-                : Section.Types;
-        case "VariableDeclaration":
-            if (
-                declaration.kind === "using" ||
-                declaration.kind === "await using"
-            ) {
-                return undefined;
-            }
-
-            return isUtilityVariable(declaration)
-                ? Section.Utilities
-                : Section.Constants;
-        default:
-            return node.type === "ExportAllDeclaration" ||
-                node.type === "ExportDefaultDeclaration" ||
-                node.type === "TSExportAssignment" ||
-                node.type === "TSNamespaceExportDeclaration" ||
-                (node.type === "ExportNamedDeclaration" &&
-                    node.declaration == null)
-                ? Section.Exports
-                : undefined;
+    if (
+        isClassDeclaration(declaration) ||
+        isFunctionDeclaration(declaration) ||
+        isTSDeclareFunction(declaration)
+    ) {
+        return Section.Utilities;
     }
+
+    if (
+        isImportDeclaration(declaration) ||
+        isTSImportEqualsDeclaration(declaration)
+    ) {
+        return Section.Imports;
+    }
+
+    if (isTSEnumDeclaration(declaration)) {
+        return Section.Constants;
+    }
+
+    if (
+        isTSInterfaceDeclaration(declaration) ||
+        isTSTypeAliasDeclaration(declaration)
+    ) {
+        return primary.types.has(declaration)
+            ? Section.PrimaryTypes
+            : Section.Types;
+    }
+
+    if (isVariableDeclaration(declaration)) {
+        if (
+            declaration.kind === "using" ||
+            declaration.kind === "await using"
+        ) {
+            return undefined;
+        }
+
+        return isUtilityVariable(declaration)
+            ? Section.Utilities
+            : Section.Constants;
+    }
+
+    return isExportAllDeclaration(node) ||
+        isExportDefaultDeclaration(node) ||
+        isTSExportAssignment(node) ||
+        isTSNamespaceExportDeclaration(node) ||
+        (isExportNamedDeclaration(node) && node.declaration == null)
+        ? Section.Exports
+        : undefined;
 }
 
 function primaryNodes(
@@ -428,10 +453,7 @@ function primaryNodes(
 
         contract.forEach((reference) => references.add(reference));
 
-        if (
-            name != null &&
-            localDeclaration(node).type === "FunctionDeclaration"
-        ) {
+        if (name != null && isFunctionDeclaration(localDeclaration(node))) {
             functionNames.add(name);
         }
     }
@@ -440,7 +462,7 @@ function primaryNodes(
         const declaration = localDeclaration(node);
 
         if (
-            declaration.type === "TSDeclareFunction" &&
+            isTSDeclareFunction(declaration) &&
             declaration.id != null &&
             functionNames.has(declaration.id.name)
         ) {
@@ -455,17 +477,14 @@ function primaryNodes(
     if (references.size > 0) {
         for (const scope of source.scopeManager?.scopes ?? []) {
             for (const { identifier, resolved } of scope.references) {
-                if (
-                    identifier.type !== "Identifier" ||
-                    !references.has(identifier)
-                ) {
+                if (!isIdentifier(identifier) || !references.has(identifier)) {
                     continue;
                 }
 
                 for (const { node } of resolved?.defs ?? []) {
                     if (
-                        node.type === "TSInterfaceDeclaration" ||
-                        node.type === "TSTypeAliasDeclaration"
+                        isTSInterfaceDeclaration(node) ||
+                        isTSTypeAliasDeclaration(node)
                     ) {
                         types.add(node);
                     }
@@ -490,7 +509,7 @@ const sortModule = createRule({
                 const body = program.body.filter(
                     (node) =>
                         !(
-                            node.type === "ExpressionStatement" &&
+                            isExpressionStatement(node) &&
                             "directive" in node &&
                             node.directive != null
                         )
@@ -506,10 +525,14 @@ const sortModule = createRule({
                     section: sectionOf(node, primary),
                 }));
                 const sorted = entries
-                    .filter(({ section }) => section != null)
+                    .filter(
+                        (entry): entry is { section: Section } & typeof entry =>
+                            entry.section != null
+                    )
                     .sort(
                         (left, right) =>
-                            (left.section ?? 0) - (right.section ?? 0)
+                            SECTION_ORDER.indexOf(left.section) -
+                            SECTION_ORDER.indexOf(right.section)
                     );
                 let cursor = 0;
                 const desired = entries.map((entry) =>
@@ -537,9 +560,8 @@ const sortModule = createRule({
 
                     context.report({
                         data: {
-                            actual: SECTION_NAMES[entries[start].section ?? 0],
-                            expected:
-                                SECTION_NAMES[desired[start].section ?? 0],
+                            actual: entries[start].section,
+                            expected: desired[start].section,
                         },
                         fix:
                             replacement == null
