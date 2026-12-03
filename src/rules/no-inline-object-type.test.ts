@@ -13,6 +13,125 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
     invalid: [
         {
             code: codeBlock`
+                export type Output = string;
+                const overlap = async (options: { output: Output }) => {};
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "extracts a named async arrow parameter using a module-scope type",
+            output: codeBlock`
+                export type Output = string;
+                type OverlapOptions = { output: Output };
+
+                const overlap = async (options: OverlapOptions) => {};
+            `,
+        },
+        {
+            code: codeBlock`
+                const mocks = vi.hoisted(() => ({
+                    render: vi.fn(async ({ output }: { output: string }) => {
+                        await writeFile(output, "audio");
+                    }),
+                }));
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "uses the property name for a nested destructured callback",
+            output: codeBlock`
+                type RenderParams = { output: string };
+
+                const mocks = vi.hoisted(() => ({
+                    render: vi.fn(async ({ output }: RenderParams) => {
+                        await writeFile(output, "audio");
+                    }),
+                }));
+            `,
+        },
+        {
+            code: codeBlock`
+                items.map((item): { id: string } => ({ id: item.id }));
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "reports the return type of an anonymous callback",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                type Output = string;
+                const mocks = vi.hoisted(<Output,>() => ({
+                    render: vi.fn(({ output }: { output: Output }) => output),
+                }));
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "reports a callback that captures a shadowing type parameter",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                run(function render(value: string): { output: typeof value } {
+                    return { output: value };
+                });
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "reports a named callback return type that queries a parameter",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                function createMocks<Output>() {
+                    return {
+                        render: vi.fn(({ output }: { output: Output }) => output),
+                    };
+                }
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "extracts within the block that can see the outer type parameter",
+            output: codeBlock`
+                function createMocks<Output>() {
+                    type RenderParams = { output: Output };
+
+                    return {
+                        render: vi.fn(({ output }: RenderParams) => output),
+                    };
+                }
+            `,
+        },
+        {
+            code: codeBlock`
+                class Builder {
+                    build(): { builder: this } {
+                        return { builder: this };
+                    }
+                }
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "reports contextual this types without moving them out of the class",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                items.map(({ id }: { id: string }) => id);
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "reports an anonymous destructured callback",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                const arr = [1, 2, 3].map(function(x: { value: number }) { return x.value; });
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "reports an anonymous function expression callback",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                const arr = [1, 2, 3].map((x: { value: number }) => { return x.value; });
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "reports an anonymous arrow callback",
+            output: null,
+        },
+        {
+            code: codeBlock`
                 function foo(options: { /* keep */ id: string }) {}
             `,
             errors: [{ messageId: "noInlineObjectType" }],
@@ -534,12 +653,6 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
         },
         {
             code: codeBlock`
-                items.map(({ id }: { id: string }) => id);
-            `,
-            name: "should skip anonymous destructured callbacks",
-        },
-        {
-            code: codeBlock`
                 function foo(id: string) {}
             `,
             name: "should not report errors for function with primitive parameter",
@@ -602,18 +715,6 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
                 }
             `,
             name: "should not report errors for class methods using type references as return type",
-        },
-        {
-            code: codeBlock`
-                const arr = [1, 2, 3].map(function(x: { value: number }) { return x.value; });
-            `,
-            name: "should not report errors for anonymous function without extractable name",
-        },
-        {
-            code: codeBlock`
-                const arr = [1, 2, 3].map((x: { value: number }) => { return x.value; });
-            `,
-            name: "should not report errors for anonymous arrow function without extractable name",
         },
     ],
 });
