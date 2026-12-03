@@ -1,5 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
+import isEmpty from "lodash/isEmpty";
+import sortBy from "lodash/sortBy";
 import type { ModuleStatement } from "../utils/module-order-fixer";
 import { RuleName } from "../enums/rule-name";
 import {
@@ -58,6 +60,8 @@ type PrimaryCandidate = {
     strong: boolean;
 };
 
+type Section = typeof Section[keyof typeof Section];
+
 const Section = {
     Constants: "module-level constants and variables",
     Exports: "exports",
@@ -68,8 +72,6 @@ const Section = {
     Utilities: "utilities",
 } as const;
 
-type Section = typeof Section[keyof typeof Section];
-
 const SECTION_ORDER = [
     Section.Imports,
     Section.PrimaryTypes,
@@ -79,6 +81,102 @@ const SECTION_ORDER = [
     Section.Utilities,
     Section.Exports,
 ];
+
+const sortModule = createRule({
+    create(context) {
+        const source = context.sourceCode;
+
+        return {
+            Program(program) {
+                if (program.sourceType !== "module") {
+                    return;
+                }
+
+                const body = program.body.filter(
+                    (node) =>
+                        !(
+                            isExpressionStatement(node) &&
+                            "directive" in node &&
+                            node.directive != null
+                        )
+                );
+                const primary = primaryNodes(
+                    body,
+                    context.filename ?? context.getFilename(),
+                    source
+                );
+                const entries = body.map((node, index) => ({
+                    index,
+                    node,
+                    section: sectionOf(node, primary),
+                }));
+                const sorted = sortBy(
+                    entries.filter(
+                        (entry): entry is { section: Section } & typeof entry =>
+                            entry.section != null
+                    ),
+                    (entry) => SECTION_ORDER.indexOf(entry.section)
+                );
+                let cursor = 0;
+                const desired = entries.map((entry) =>
+                    entry.section == null ? entry : sorted[cursor++]
+                );
+
+                // Each permutation range can be fixed independently. An
+                // unsafe move elsewhere in the file need not suppress it.
+                for (let start = 0; start < entries.length; start++) {
+                    if (desired[start] === entries[start]) {
+                        continue;
+                    }
+
+                    let end = desired[start].index;
+
+                    for (let index = start + 1; index <= end; index++) {
+                        end = Math.max(end, desired[index].index);
+                    }
+
+                    const replacement = reorderStatements(
+                        entries.slice(start, end + 1).map(({ node }) => node),
+                        desired.slice(start, end + 1).map(({ node }) => node),
+                        source
+                    );
+
+                    context.report({
+                        data: {
+                            actual: entries[start].section,
+                            expected: desired[start].section,
+                        },
+                        fix:
+                            replacement == null
+                                ? undefined
+                                : (fixer) =>
+                                      fixer.replaceTextRange(
+                                          replacement.range,
+                                          replacement.text
+                                      ),
+                        messageId: "moduleOrder",
+                        node: entries[start].node,
+                    });
+
+                    start = end;
+                }
+            },
+        };
+    },
+    defaultOptions: [],
+    meta: {
+        docs: {
+            description: "Enforce a consistent order for module declarations.",
+        },
+        fixable: "code",
+        messages: {
+            moduleOrder: "Expected {{expected}} before {{actual}}.",
+        },
+        schema: [],
+        type: "suggestion",
+    },
+    name: RuleName.SortModule,
+});
 
 function localDeclaration(node: ModuleStatement): TSESTree.Node {
     if (
@@ -336,7 +434,7 @@ function choosePrimary(
             (name != null && defaults.has(name))
     );
 
-    if (defaultEntries.length > 0) {
+    if (!isEmpty(defaultEntries)) {
         return defaultEntries;
     }
 
@@ -344,7 +442,7 @@ function choosePrimary(
         ({ name, node }) =>
             isExportNamedDeclaration(node) || (name != null && named.has(name))
     );
-    const eligible = exported.length > 0 ? exported : all;
+    const eligible = !isEmpty(exported) ? exported : all;
     const structural = eligible.filter(({ strong }) => strong);
 
     const stem = filename
@@ -360,11 +458,11 @@ function choosePrimary(
             name != null && stem != null && normalize(name) === normalize(stem)
     );
 
-    if (matching.length > 0) {
+    if (!isEmpty(matching)) {
         return matching;
     }
 
-    return structural.length > 0 ? structural : exported;
+    return !isEmpty(structural) ? structural : exported;
 }
 
 function isUtilityVariable(node: TSESTree.VariableDeclaration) {
@@ -505,104 +603,5 @@ function primaryNodes(
 
     return { declarations, types };
 }
-
-const sortModule = createRule({
-    create(context) {
-        const source = context.sourceCode;
-
-        return {
-            Program(program) {
-                if (program.sourceType !== "module") {
-                    return;
-                }
-
-                const body = program.body.filter(
-                    (node) =>
-                        !(
-                            isExpressionStatement(node) &&
-                            "directive" in node &&
-                            node.directive != null
-                        )
-                );
-                const primary = primaryNodes(
-                    body,
-                    context.filename ?? context.getFilename(),
-                    source
-                );
-                const entries = body.map((node, index) => ({
-                    index,
-                    node,
-                    section: sectionOf(node, primary),
-                }));
-                const sorted = entries
-                    .filter(
-                        (entry): entry is { section: Section } & typeof entry =>
-                            entry.section != null
-                    )
-                    .sort(
-                        (left, right) =>
-                            SECTION_ORDER.indexOf(left.section) -
-                            SECTION_ORDER.indexOf(right.section)
-                    );
-                let cursor = 0;
-                const desired = entries.map((entry) =>
-                    entry.section == null ? entry : sorted[cursor++]
-                );
-
-                // Each permutation range can be fixed independently. An
-                // unsafe move elsewhere in the file need not suppress it.
-                for (let start = 0; start < entries.length; start++) {
-                    if (desired[start] === entries[start]) {
-                        continue;
-                    }
-
-                    let end = desired[start].index;
-
-                    for (let index = start + 1; index <= end; index++) {
-                        end = Math.max(end, desired[index].index);
-                    }
-
-                    const replacement = reorderStatements(
-                        entries.slice(start, end + 1).map(({ node }) => node),
-                        desired.slice(start, end + 1).map(({ node }) => node),
-                        source
-                    );
-
-                    context.report({
-                        data: {
-                            actual: entries[start].section,
-                            expected: desired[start].section,
-                        },
-                        fix:
-                            replacement == null
-                                ? undefined
-                                : (fixer) =>
-                                      fixer.replaceTextRange(
-                                          replacement.range,
-                                          replacement.text
-                                      ),
-                        messageId: "moduleOrder",
-                        node: entries[start].node,
-                    });
-
-                    start = end;
-                }
-            },
-        };
-    },
-    defaultOptions: [],
-    meta: {
-        docs: {
-            description: "Enforce a consistent order for module declarations.",
-        },
-        fixable: "code",
-        messages: {
-            moduleOrder: "Expected {{expected}} before {{actual}}.",
-        },
-        schema: [],
-        type: "suggestion",
-    },
-    name: RuleName.SortModule,
-});
 
 export { sortModule };

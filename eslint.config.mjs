@@ -135,6 +135,13 @@ const SPACING = [
 
 const TYPESCRIPT_FILES = ["**/*.{ts,tsx}"];
 
+// Preserve tuple indexing and primitive-only typeof checks in the rule implementations.
+const LODASH_METHODS = collationPlugin.configs["prefer-lodash"].rules[
+    "collation/prefer-lodash"
+][1].methods.filter(
+    (method) => !["first", "last", "isNumber", "isString"].includes(method)
+);
+
 const CONFIG = defineConfig([
     {
         files: TYPESCRIPT_FILES,
@@ -147,8 +154,23 @@ const CONFIG = defineConfig([
                     null: "ignore",
                 },
             ],
+            "id-length": [
+                "error",
+                {
+                    exceptions: [],
+                    min: 2,
+                    properties: "never",
+                },
+            ],
             "no-console": "error",
+            "no-else-return": [
+                "error",
+                {
+                    allowElseIf: false,
+                },
+            ],
             "no-nested-ternary": "error",
+            "no-new-wrappers": "error",
             "no-useless-rename": "error",
             "no-var": "error",
             "prefer-destructuring": [
@@ -218,12 +240,14 @@ const CONFIG = defineConfig([
         rules: {
             "collation/group-exports": "error",
             "collation/no-default-export": "error",
-            "collation/no-destructured-props-parameter": "error",
+            "collation/no-destructured-parameter": "error",
             "collation/no-inline-export": "error",
             "collation/no-inline-object-type": "error",
+            "collation/prefer-lodash": ["error", { methods: LODASH_METHODS }],
             "collation/prefer-native-private-syntax": "error",
             "collation/sort-dependency-list": "error",
             "collation/sort-exports": "error",
+            "collation/sort-module": "error",
         },
     },
     {

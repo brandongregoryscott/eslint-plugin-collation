@@ -8,10 +8,6 @@ type CommentedNode = {
     trailing: TSESTree.Comment[];
 };
 
-function isInRange(inner: TSESTree.Range, outer: TSESTree.Range): boolean {
-    return inner[0] >= outer[0] && inner[1] <= outer[1];
-}
-
 // Keep ownership separate from formatting so sorting and splitting use the same rules.
 function groupNodesWithComments(
     source: SourceCode,
@@ -104,7 +100,7 @@ function stringifyCommentedNodes(
                 ...item.trailing.map(commentText),
             ];
 
-            return parts.filter((part) => part !== "").join(" ");
+            return parts.filter((part) => !isEmpty(part)).join(" ");
         });
 
         const contents = rendered.join(", ");
@@ -137,6 +133,10 @@ function stringifyCommentedNodes(
     return `${brackets[0]}${newline}${lines.join(newline)}${newline}${
         brackets[1]
     }`;
+}
+
+function isInRange(inner: TSESTree.Range, outer: TSESTree.Range): boolean {
+    return inner[0] >= outer[0] && inner[1] <= outer[1];
 }
 
 export type { CommentedNode };

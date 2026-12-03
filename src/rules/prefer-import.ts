@@ -59,7 +59,8 @@ const preferImport = createRule<
     [PreferImportOptions],
     "bannedGlobalType" | "preferImport" | "preferImportMultiple"
 >({
-    create(context, [options]) {
+    create(context, ruleOptions) {
+        const [options] = ruleOptions;
         const source = context.sourceCode;
 
         const asArray = (

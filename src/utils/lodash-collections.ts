@@ -5,6 +5,7 @@ import type {
 } from "@typescript-eslint/utils/ts-eslint";
 import type ts from "typescript";
 import { ESLintUtils } from "@typescript-eslint/utils";
+import isEmpty from "lodash/isEmpty";
 import { descendants } from "./ast";
 import { lodashImports } from "./lodash-import";
 import {
@@ -657,7 +658,7 @@ function collectionChecks(
 
         if (
             !isObjectExpression(initial) ||
-            initial.properties.length !== 0 ||
+            !isEmpty(initial.properties) ||
             !isBlockStatement(body) ||
             body.body.length !== 2
         ) {
@@ -690,7 +691,7 @@ function collectionChecks(
             assignment.left.optional ||
             !same(assignment.left.object, model.accumulator) ||
             !isArrayExpression(assignment.right) ||
-            assignment.right.elements.length !== 0
+            !isEmpty(assignment.right.elements)
         ) {
             return;
         }
@@ -791,7 +792,7 @@ function collectionChecks(
             !isLogicalExpression(previous) ||
             !["??", "||"].includes(previous.operator) ||
             !isArrayExpression(previous.right) ||
-            previous.right.elements.length !== 0 ||
+            !isEmpty(previous.right.elements) ||
             !isCallExpression(previous.left) ||
             previous.left.optional ||
             !member(previous.left.callee, "get") ||

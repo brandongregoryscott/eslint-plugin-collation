@@ -1,6 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode, RuleFixer } from "@typescript-eslint/utils/ts-eslint";
-import { isString } from "lodash";
+import isEmpty from "lodash/isEmpty";
+import isString from "lodash/isString";
 import type { FunctionNode, Pattern } from "./ast";
 import { SafetyClassification } from "../enums/safety-classification";
 import { declarationNames, descendants, freshName, isPattern } from "./ast";
@@ -103,7 +104,9 @@ class ParameterMover {
         return fixes;
     }
 
-    plan({ baseName, firstOnly = false, node }: ParameterPlanOptions) {
+    plan(options: ParameterPlanOptions) {
+        const { baseName, firstOnly = false, node } = options;
+
         const used = new Set<string>();
 
         for (const child of descendants(node, this.#source)) {
@@ -247,11 +250,11 @@ class ParameterMover {
                         !isLiteral(child.right) &&
                         !(
                             isObjectExpression(child.right) &&
-                            child.right.properties.length === 0
+                            isEmpty(child.right.properties)
                         ) &&
                         !(
                             isArrayExpression(child.right) &&
-                            child.right.elements.length === 0
+                            isEmpty(child.right.elements)
                         )) ||
                     (isProperty(child) && child.computed)
                 ) {

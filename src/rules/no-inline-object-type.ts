@@ -25,35 +25,12 @@ type Options = {
     returnTypeNamePattern?: string;
 };
 
-function signatureName(node: FunctionNode): string | undefined {
-    const name = functionName(node);
-    const call = node.parent;
-
-    if (name != null || !isCallExpression(call)) {
-        return name;
-    }
-
-    const property = call.parent;
-
-    if (
-        call.arguments.length === 1 &&
-        call.arguments[0] === node &&
-        isProperty(property) &&
-        property.value === call &&
-        !property.computed &&
-        isIdentifier(property.key)
-    ) {
-        return property.key.name;
-    }
-
-    return undefined;
-}
-
 const noInlineObjectType = createRule<
     [Options],
     "extractNamedType" | "noInlineObjectType"
 >({
-    create(context, [options]) {
+    create(context, ruleOptions) {
+        const [options] = ruleOptions;
         const source = context.sourceCode;
         const usedNames = new Set<string>();
         const bindingScopes = new Map<TSESTree.Node, Scope.Scope>();
@@ -267,5 +244,29 @@ const noInlineObjectType = createRule<
     },
     name: RuleName.NoInlineObjectType,
 });
+
+function signatureName(node: FunctionNode): string | undefined {
+    const name = functionName(node);
+    const call = node.parent;
+
+    if (name != null || !isCallExpression(call)) {
+        return name;
+    }
+
+    const property = call.parent;
+
+    if (
+        call.arguments.length === 1 &&
+        call.arguments[0] === node &&
+        isProperty(property) &&
+        property.value === call &&
+        !property.computed &&
+        isIdentifier(property.key)
+    ) {
+        return property.key.name;
+    }
+
+    return undefined;
+}
 
 export { noInlineObjectType };

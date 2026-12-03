@@ -1,5 +1,6 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import isEmpty from "lodash/isEmpty";
+import sortBy from "lodash/sortBy";
 import type { CommentedNode } from "../utils/node-comment-utils";
 import { RuleName } from "../enums/rule-name";
 import { exportListRange } from "../utils/ast";
@@ -33,12 +34,13 @@ const groupExports = createRule({
                 const key = JSON.stringify([
                     node.exportKind,
                     node.source?.value,
-                    node.attributes
-                        .map((attribute) => [
+                    sortBy(
+                        node.attributes.map((attribute) => [
                             source.getText(attribute.key),
                             attribute.value.value,
-                        ])
-                        .sort(),
+                        ]),
+                        String
+                    ),
                 ]);
 
                 const group = groups.get(key) ?? [];
@@ -117,16 +119,18 @@ const groupExports = createRule({
             return { emptyComments: [], items, range };
         }
 
-        function removalRange([start, end]: TSESTree.Range): TSESTree.Range {
+        function removalRange(parameter: TSESTree.Range): TSESTree.Range {
+            let [start, end] = parameter;
+
             // Remove an otherwise empty line with the statement. Leave file
             // headers, footers, and statements sharing the line in place.
             const lineStart = source.text.lastIndexOf("\n", start - 1) + 1;
             const nextLine = source.text.indexOf("\n", end);
 
             if (
-                source.text.slice(lineStart, start).trim() === "" &&
+                isEmpty(source.text.slice(lineStart, start).trim()) &&
                 (nextLine === -1 ||
-                    source.text.slice(end, nextLine).trim() === "")
+                    isEmpty(source.text.slice(end, nextLine).trim()))
             ) {
                 start = Math.max(
                     0,

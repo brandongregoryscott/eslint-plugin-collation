@@ -2,6 +2,7 @@ import type { TSESTree } from "@typescript-eslint/utils";
 import type { RuleFixer } from "@typescript-eslint/utils/ts-eslint";
 import type ts from "typescript";
 import { ESLintUtils } from "@typescript-eslint/utils";
+import isEmpty from "lodash/isEmpty";
 import isString from "lodash/isString";
 import { RuleName } from "../enums/rule-name";
 import { collectionChecks } from "../utils/lodash-collections";
@@ -31,6 +32,25 @@ import {
 } from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
 
+type Method = typeof PREFER_LODASH_METHODS[number];
+
+type PreservedText = { node: TSESTree.Node; text: string };
+
+type LodashArgument = PreservedText | string | TSESTree.Node;
+
+type IndexSequence = {
+    callback?: TSESTree.CallExpressionArgument;
+    start: number;
+    step: number;
+};
+
+type RangeMapping = { mapper: PreservedText } | IndexSequence;
+
+type PreferLodashOptions = {
+    methods?: Method[];
+    module?: "lodash-es" | "lodash";
+};
+
 const PREFER_LODASH_METHODS = [
     "isEmpty",
     "sortBy",
@@ -50,28 +70,9 @@ const PREFER_LODASH_METHODS = [
     "isBoolean",
 ] as const;
 
-type Method = typeof PREFER_LODASH_METHODS[number];
-
-type PreservedText = { node: TSESTree.Node; text: string };
-
-type LodashArgument = PreservedText | string | TSESTree.Node;
-
-type IndexSequence = {
-    callback?: TSESTree.CallExpressionArgument;
-    start: number;
-    step: number;
-};
-
-type RangeMapping = { mapper: PreservedText } | IndexSequence;
-
 const MAX_ARRAY_LENGTH = 0xffffffff;
 
 const ZERO_BASED_RANGE: IndexSequence = { start: 0, step: 1 };
-
-type PreferLodashOptions = {
-    methods?: Method[];
-    module?: "lodash-es" | "lodash";
-};
 
 const TYPE_GUARD_METHODS = new Map<string, Method>([
     ["boolean", "isBoolean"],
@@ -84,7 +85,8 @@ const preferLodash = createRule<
     [PreferLodashOptions],
     "preferLodash" | "reviewReplacement"
 >({
-    create(context, [options]) {
+    create(context, ruleOptions) {
+        const [options] = ruleOptions;
         const services = ESLintUtils.getParserServices(context);
         const checker = services.program.getTypeChecker();
         const source = context.sourceCode;
@@ -511,7 +513,7 @@ const preferLodash = createRule<
             const elementType = type.getNumberIndexType();
             const strings =
                 elementType != null && everyType(elementType, string);
-            const safeDefault = node.arguments.length === 0 && strings;
+            const safeDefault = isEmpty(node.arguments) && strings;
             const iteratee =
                 node.arguments.length === 1
                     ? sortIteratee(node.arguments[0])
@@ -527,8 +529,8 @@ const preferLodash = createRule<
                 collection,
                 fresh && (safeDefault || safeNumeric),
                 false,
-                iteratee != null && iteratee !== "" ? [iteratee] : [],
-                node.arguments.length === 0 || iteratee != null
+                iteratee != null && !isEmpty(iteratee) ? [iteratee] : [],
+                isEmpty(node.arguments) || iteratee != null
             );
         }
 
@@ -540,7 +542,7 @@ const preferLodash = createRule<
                 const variable = scope.set.get(identifier.name);
 
                 if (variable != null) {
-                    return variable.defs.length === 0;
+                    return isEmpty(variable.defs);
                 }
 
                 scope = scope.upper;
@@ -770,9 +772,9 @@ const preferLodash = createRule<
 
             if (
                 unused == null ||
-                unused.references.length !== 0 ||
+                !isEmpty(unused.references) ||
                 usedIndex == null ||
-                usedIndex.references.length === 0 ||
+                isEmpty(usedIndex.references) ||
                 readsEval ||
                 removesComment
             ) {
@@ -855,7 +857,7 @@ const preferLodash = createRule<
 
             if (
                 fill != null &&
-                (collection.arguments.length === 0 ||
+                (isEmpty(collection.arguments) ||
                     (collection.arguments.length === 1 &&
                         (isLiteral(collection.arguments[0]) ||
                             literalNumber(collection.arguments[0]) != null)))
@@ -938,7 +940,7 @@ const preferLodash = createRule<
             if (
                 keys == null ||
                 !isCallExpression(iterator) ||
-                iterator.arguments.length !== 0 ||
+                !isEmpty(iterator.arguments) ||
                 iterator.typeArguments != null
             ) {
                 return;
@@ -1075,7 +1077,7 @@ const preferLodash = createRule<
                     ? magnitude
                     : `${startText} ${step < 0 ? "-" : "+"} ${magnitude}`;
             const endText =
-                literal != null && source.getCommentsInside(length).length === 0
+                literal != null && isEmpty(source.getCommentsInside(length))
                     ? String(start + literal * step)
                     : computedEnd;
 
