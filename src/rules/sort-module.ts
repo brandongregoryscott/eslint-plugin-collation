@@ -58,17 +58,27 @@ type PrimaryCandidate = {
     strong: boolean;
 };
 
-enum Section {
-    Imports = "imports",
-    PrimaryTypes = "primary types",
-    Types = "types and interfaces",
-    Constants = "module-level constants and variables",
-    Primary = "primary declarations",
-    Utilities = "utilities",
-    Exports = "exports",
-}
+const Section = {
+    Constants: "module-level constants and variables",
+    Exports: "exports",
+    Imports: "imports",
+    Primary: "primary declarations",
+    PrimaryTypes: "primary types",
+    Types: "types and interfaces",
+    Utilities: "utilities",
+} as const;
 
-const SECTION_ORDER = Object.values(Section);
+type Section = typeof Section[keyof typeof Section];
+
+const SECTION_ORDER = [
+    Section.Imports,
+    Section.PrimaryTypes,
+    Section.Types,
+    Section.Constants,
+    Section.Primary,
+    Section.Utilities,
+    Section.Exports,
+];
 
 function localDeclaration(node: ModuleStatement): TSESTree.Node {
     if (
