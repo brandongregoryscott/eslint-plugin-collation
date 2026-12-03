@@ -60,6 +60,12 @@ function isConditionalExpression(
     return node?.type === "ConditionalExpression";
 }
 
+function isDecorator(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.Decorator {
+    return node?.type === "Decorator";
+}
+
 function isExportDefaultDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ExportDefaultDeclaration {
@@ -216,6 +222,12 @@ function isSpreadElement(
     return node?.type === "SpreadElement";
 }
 
+function isStaticBlock(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.StaticBlock {
+    return node?.type === "StaticBlock";
+}
+
 function isThisExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ThisExpression {
@@ -317,6 +329,7 @@ export {
     isCallExpression,
     isChainExpression,
     isConditionalExpression,
+    isDecorator,
     isExportDefaultDeclaration,
     isExportNamedDeclaration,
     isExpressionStatement,
@@ -343,6 +356,7 @@ export {
     isReturnStatement,
     isSequenceExpression,
     isSpreadElement,
+    isStaticBlock,
     isThisExpression,
     isTSAbstractMethodDefinition,
     isTSAsExpression,

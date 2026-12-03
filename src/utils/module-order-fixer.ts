@@ -1,21 +1,31 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
 import { descendants } from "./ast";
+import {
+    isDecorator,
+    isMethodDefinition,
+    isStaticBlock,
+    isTSAsExpression,
+    isTSNonNullExpression,
+    isTSSatisfiesExpression,
+    isTSTypeAssertion,
+} from "./node-utils";
 
 type ModuleStatement = TSESTree.Program["body"][number];
 
 type Evaluation = "barrier" | "eager" | "hoisted" | "passive";
 
 function unwrapExpression(node: TSESTree.Node): TSESTree.Node {
-    switch (node.type) {
-        case "TSAsExpression":
-        case "TSNonNullExpression":
-        case "TSSatisfiesExpression":
-        case "TSTypeAssertion":
-            return unwrapExpression(node.expression);
-        default:
-            return node;
+    if (
+        isTSAsExpression(node) ||
+        isTSNonNullExpression(node) ||
+        isTSSatisfiesExpression(node) ||
+        isTSTypeAssertion(node)
+    ) {
+        return unwrapExpression(node.expression);
     }
+
+    return node;
 }
 
 function isPassiveClass(
@@ -26,17 +36,15 @@ function isPassiveClass(
         node.superClass == null &&
         !node.body.body.some(
             (member) =>
-                member.type === "StaticBlock" ||
+                isStaticBlock(member) ||
                 ("computed" in member && member.computed) ||
                 ("static" in member &&
                     member.static &&
                     "value" in member &&
                     member.value != null &&
-                    member.type !== "MethodDefinition")
+                    !isMethodDefinition(member))
         ) &&
-        !Array.from(descendants(node, source)).some(
-            (child) => child.type === "Decorator"
-        )
+        !Array.from(descendants(node, source)).some(isDecorator)
     );
 }
 
