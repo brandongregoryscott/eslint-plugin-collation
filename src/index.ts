@@ -12,6 +12,7 @@ import { preferLodash, PREFER_LODASH_METHODS } from "./rules/prefer-lodash";
 import { preferNativePrivateSyntax } from "./rules/prefer-native-private-syntax";
 import { sortDependencyList } from "./rules/sort-dependency-list";
 import { sortExports } from "./rules/sort-exports";
+import { sortModule } from "./rules/sort-module";
 
 const preferImportLodash = {
     plugins: ["collation"],
@@ -81,6 +82,7 @@ const rules = {
     [RuleName.PreferNativePrivateSyntax]: preferNativePrivateSyntax,
     [RuleName.SortDependencyList]: sortDependencyList,
     [RuleName.SortExports]: sortExports,
+    [RuleName.SortModule]: sortModule,
 };
 
 export { configs, rules };
