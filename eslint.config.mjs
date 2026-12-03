@@ -135,13 +135,6 @@ const SPACING = [
 
 const TYPESCRIPT_FILES = ["**/*.{ts,tsx}"];
 
-// Preserve tuple indexing and primitive-only typeof checks in the rule implementations.
-const LODASH_METHODS = collationPlugin.configs["prefer-lodash"].rules[
-    "collation/prefer-lodash"
-][1].methods.filter(
-    (method) => !["first", "last", "isNumber", "isString"].includes(method)
-);
-
 const CONFIG = defineConfig([
     {
         files: TYPESCRIPT_FILES,
@@ -243,7 +236,7 @@ const CONFIG = defineConfig([
             "collation/no-destructured-parameter": "error",
             "collation/no-inline-export": "error",
             "collation/no-inline-object-type": "error",
-            "collation/prefer-lodash": ["error", { methods: LODASH_METHODS }],
+            "collation/prefer-lodash": "error",
             "collation/prefer-native-private-syntax": "error",
             "collation/sort-dependency-list": "error",
             "collation/sort-exports": "error",

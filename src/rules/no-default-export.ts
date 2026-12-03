@@ -41,11 +41,12 @@ const noDefaultExport = createRule({
                                 return null;
                             }
 
+                            const [declarationStart] = declaration.range;
                             const comments = source
                                 .getCommentsInside(node)
                                 .filter(
                                     (comment) =>
-                                        comment.range[1] <= declaration.range[0]
+                                        comment.range[1] <= declarationStart
                                 );
 
                             const prefix = stringifyComments(comments, source);
@@ -71,10 +72,11 @@ const noDefaultExport = createRule({
                             return null;
                         }
 
+                        const [start, end] = keyword.range;
+
                         return fixer.removeRange([
-                            keyword.range[0],
-                            keyword.range[1] +
-                                (source.text[keyword.range[1]] === " " ? 1 : 0),
+                            start,
+                            end + (source.text[end] === " " ? 1 : 0),
                         ]);
                     },
                     messageId: "noDefaultExport",

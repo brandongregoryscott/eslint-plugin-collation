@@ -2,7 +2,9 @@ import type { TSESTree } from "@typescript-eslint/utils";
 import type { RuleFixer } from "@typescript-eslint/utils/ts-eslint";
 import type ts from "typescript";
 import { ESLintUtils } from "@typescript-eslint/utils";
+import first from "lodash/first";
 import isEmpty from "lodash/isEmpty";
+import isNumber from "lodash/isNumber";
 import isString from "lodash/isString";
 import { RuleName } from "../enums/rule-name";
 import { collectionChecks } from "../utils/lodash-collections";
@@ -210,11 +212,11 @@ const preferLodash = createRule<
 
             const preservesComments = source
                 .getCommentsInside(node)
-                .every((comment) =>
+                .every(({ range: [commentStart, commentEnd] }) =>
                     kept.some(
-                        (argument) =>
-                            comment.range[0] >= argument.range[0] &&
-                            comment.range[1] <= argument.range[1]
+                        ({ range: [argumentStart, argumentEnd] }) =>
+                            commentStart >= argumentStart &&
+                            commentEnd <= argumentEnd
                     )
                 );
 
@@ -430,13 +432,15 @@ const preferLodash = createRule<
             const [left, right] = comparator.params;
             let { body } = comparator;
 
-            if (
-                isBlockStatement(body) &&
-                body.body.length === 1 &&
-                isReturnStatement(body.body[0]) &&
-                body.body[0].argument != null
-            ) {
-                body = body.body[0].argument;
+            if (isBlockStatement(body) && body.body.length === 1) {
+                const statement = first(body.body);
+
+                if (
+                    isReturnStatement(statement) &&
+                    statement.argument != null
+                ) {
+                    body = statement.argument;
+                }
             }
 
             if (
@@ -467,22 +471,9 @@ const preferLodash = createRule<
                 return false;
             }
 
-            return collection.elements.every((element) => {
-                if (isLiteral(element)) {
-                    return (
-                        typeof element.value === "number" &&
-                        Number.isFinite(element.value)
-                    );
-                }
-
-                return (
-                    isUnaryExpression(element) &&
-                    ["-", "+"].includes(element.operator) &&
-                    isLiteral(element.argument) &&
-                    typeof element.argument.value === "number" &&
-                    Number.isFinite(element.argument.value)
-                );
-            });
+            return collection.elements.every(
+                (element) => element != null && literalNumber(element) != null
+            );
         }
 
         function checkSort(node: TSESTree.CallExpression) {
@@ -514,9 +505,10 @@ const preferLodash = createRule<
             const strings =
                 elementType != null && everyType(elementType, string);
             const safeDefault = isEmpty(node.arguments) && strings;
+            const [comparator] = node.arguments;
             const iteratee =
                 node.arguments.length === 1
-                    ? sortIteratee(node.arguments[0])
+                    ? sortIteratee(comparator)
                     : undefined;
             const safeNumeric =
                 node.arguments.length === 1 &&
@@ -632,7 +624,8 @@ const preferLodash = createRule<
                 return;
             }
 
-            const input = setInput(node.arguments[0]);
+            const [argument] = node.arguments;
+            const input = setInput(argument);
 
             if (input != null) {
                 report(node, "uniq", input, true);
@@ -762,12 +755,14 @@ const preferLodash = createRule<
             const readsEval = source
                 .getScope(callback)
                 .through.some(({ identifier }) => identifier.name === "eval");
+            const [valueStart] = value.range;
+            const [indexStart] = index.range;
+            const [callbackStart, callbackEnd] = callback.range;
             const removesComment = source
                 .getCommentsInside(callback)
                 .some(
-                    (comment) =>
-                        comment.range[0] >= value.range[0] &&
-                        comment.range[1] <= index.range[0]
+                    ({ range: [start, end] }) =>
+                        start >= valueStart && end <= indexStart
                 );
 
             if (
@@ -781,8 +776,8 @@ const preferLodash = createRule<
                 return undefined;
             }
 
-            const prefix = source.text.slice(callback.range[0], value.range[0]);
-            const suffix = source.text.slice(index.range[0], callback.range[1]);
+            const prefix = source.text.slice(callbackStart, valueStart);
+            const suffix = source.text.slice(indexStart, callbackEnd);
 
             return { mapper: { node: callback, text: prefix + suffix } };
         }
@@ -847,8 +842,10 @@ const preferLodash = createRule<
                 return;
             }
 
+            const [argument] = collection.arguments;
+
             if (collection.arguments.length === 1 && arrayFrom(collection)) {
-                checkRangeFrom(node, collection.arguments[0], sequence);
+                checkRangeFrom(node, argument, sequence);
 
                 return;
             }
@@ -859,8 +856,8 @@ const preferLodash = createRule<
                 fill != null &&
                 (isEmpty(collection.arguments) ||
                     (collection.arguments.length === 1 &&
-                        (isLiteral(collection.arguments[0]) ||
-                            literalNumber(collection.arguments[0]) != null)))
+                        (isLiteral(argument) ||
+                            literalNumber(argument) != null)))
             ) {
                 const length = arrayConstructorLength(fill.object);
 
@@ -1381,7 +1378,7 @@ const preferLodash = createRule<
         function literalNumber(node: TSESTree.Node): number | undefined {
             if (
                 isLiteral(node) &&
-                typeof node.value === "number" &&
+                isNumber(node.value) &&
                 Number.isFinite(node.value)
             ) {
                 return node.value;
@@ -1391,7 +1388,7 @@ const preferLodash = createRule<
                 isUnaryExpression(node) &&
                 ["-", "+"].includes(node.operator) &&
                 isLiteral(node.argument) &&
-                typeof node.argument.value === "number" &&
+                isNumber(node.argument.value) &&
                 Number.isFinite(node.argument.value)
             ) {
                 return node.operator === "-"

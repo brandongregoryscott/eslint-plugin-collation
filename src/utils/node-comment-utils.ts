@@ -31,8 +31,9 @@ function groupNodesWithComments(
             continue;
         }
 
+        const [commentStart, commentEnd] = comment.range;
         const next = nodes.findIndex(
-            (node) => node.range[0] >= comment.range[1]
+            ({ range: [start] }) => start >= commentEnd
         );
 
         const previous = next === -1 ? nodes.length - 1 : next - 1;
@@ -46,7 +47,7 @@ function groupNodesWithComments(
         const commaBefore =
             previous >= 0 &&
             source.text
-                .slice(nodes[previous].range[1], comment.range[0])
+                .slice(nodes[previous].range[1], commentStart)
                 .includes(",");
 
         if (afterPrevious && (comment.type === "Line" || !commaBefore)) {
@@ -136,7 +137,10 @@ function stringifyCommentedNodes(
 }
 
 function isInRange(inner: TSESTree.Range, outer: TSESTree.Range): boolean {
-    return inner[0] >= outer[0] && inner[1] <= outer[1];
+    const [innerStart, innerEnd] = inner;
+    const [outerStart, outerEnd] = outer;
+
+    return innerStart >= outerStart && innerEnd <= outerEnd;
 }
 
 export type { CommentedNode };

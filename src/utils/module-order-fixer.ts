@@ -69,16 +69,17 @@ function reorderStatements(
 
     const ranges = original.map((node) => statementRange(node, source));
     const [[start]] = ranges;
+    // eslint-disable-next-line collation/prefer-lodash -- This reorder has at least two statements, so the final range exists.
     const [, end] = ranges[ranges.length - 1];
 
     if (
         source
             .getAllComments()
             .some(
-                (comment) =>
-                    comment.range[0] < end &&
-                    comment.range[1] > start &&
-                    /\beslint-(?:disable|enable)\b/.test(comment.value)
+                ({ range: [commentStart, commentEnd], value }) =>
+                    commentStart < end &&
+                    commentEnd > start &&
+                    /\beslint-(?:disable|enable)\b/.test(value)
             )
     ) {
         return undefined;
@@ -110,7 +111,8 @@ function reorderStatements(
                 : chunk;
         }
 
-        const gap = source.text.slice(ranges[index][1], after[0]);
+        const [nextStart] = after;
+        const gap = source.text.slice(ranges[index][1], nextStart);
 
         if (/^[^\S\r\n\u2028\u2029]*[\r\n\u2028\u2029]/.test(gap)) {
             return chunk + gap;

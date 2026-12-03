@@ -5,7 +5,10 @@ import type {
 } from "@typescript-eslint/utils/ts-eslint";
 import type ts from "typescript";
 import { ESLintUtils } from "@typescript-eslint/utils";
+import first from "lodash/first";
 import isEmpty from "lodash/isEmpty";
+import isNumber from "lodash/isNumber";
+import last from "lodash/last";
 import { descendants } from "./ast";
 import { lodashImports } from "./lodash-import";
 import {
@@ -149,7 +152,7 @@ function collectionChecks(
     function literalNumber(node: TSESTree.Node): number | undefined {
         if (
             isLiteral(node) &&
-            typeof node.value === "number" &&
+            isNumber(node.value) &&
             Number.isFinite(node.value)
         ) {
             return node.value;
@@ -159,7 +162,7 @@ function collectionChecks(
             isUnaryExpression(node) &&
             ["-", "+"].includes(node.operator) &&
             isLiteral(node.argument) &&
-            typeof node.argument.value === "number" &&
+            isNumber(node.argument.value) &&
             Number.isFinite(node.argument.value)
         ) {
             return node.operator === "-"
@@ -177,7 +180,10 @@ function collectionChecks(
     }
 
     function within(node: TSESTree.Node, range: TSESTree.Range): boolean {
-        return node.range[0] >= range[0] && node.range[1] <= range[1];
+        const [nodeStart, nodeEnd] = node.range;
+        const [start, end] = range;
+
+        return nodeStart >= start && nodeEnd <= end;
     }
 
     function report(
@@ -189,11 +195,9 @@ function collectionChecks(
     ) {
         const commentsSafe = source
             .getCommentsInside(node)
-            .every((comment) =>
+            .every(({ range: [commentStart, commentEnd] }) =>
                 kept.some(
-                    (range) =>
-                        comment.range[0] >= range[0] &&
-                        comment.range[1] <= range[1]
+                    ([start, end]) => commentStart >= start && commentEnd <= end
                 )
             );
 
@@ -349,19 +353,23 @@ function collectionChecks(
             !isArrowFunctionExpression(callback) ||
             callback.async ||
             callback.params.length !== 2 ||
-            !isIdentifier(callback.params[0]) ||
-            !isIdentifier(callback.params[1]) ||
             isSpreadElement(initial)
         ) {
             return undefined;
         }
 
+        const [accumulator, item] = callback.params;
+
+        if (!isIdentifier(accumulator) || !isIdentifier(item)) {
+            return undefined;
+        }
+
         return {
-            accumulator: callback.params[0],
+            accumulator,
             callback,
             collection: node.callee.object,
             initial,
-            item: callback.params[1],
+            item,
         };
     }
 
@@ -382,6 +390,7 @@ function collectionChecks(
         }
 
         return isLiteral(node) &&
+            // eslint-disable-next-line collation/prefer-lodash -- Only primitive string and number literals qualify as static keys.
             (typeof node.value === "string" || typeof node.value === "number")
             ? String(node.value)
             : undefined;
@@ -424,7 +433,7 @@ function collectionChecks(
             (entry): entry is TSESTree.Property =>
                 isProperty(entry) && propertyName(entry.key) === key
         );
-        const property = properties[properties.length - 1];
+        const property = last(properties);
 
         return !isAssignmentPattern(property?.value)
             ? (property?.value as TSESTree.Expression | undefined)
@@ -641,6 +650,7 @@ function collectionChecks(
 
                 return (
                     isLiteral(projected) &&
+                    // eslint-disable-next-line collation/prefer-lodash -- The projected literal must be a primitive string key.
                     typeof projected.value === "string" &&
                     !INHERITED_KEYS.has(projected.value)
                 );
@@ -673,11 +683,16 @@ function collectionChecks(
             statement.expression.optional ||
             !member(statement.expression.callee, "push") ||
             statement.expression.arguments.length !== 1 ||
-            !same(statement.expression.arguments[0], model.item) ||
             !isReturnStatement(returned) ||
             returned.argument == null ||
             !same(returned.argument, model.accumulator)
         ) {
+            return;
+        }
+
+        const [item] = statement.expression.arguments;
+
+        if (!same(item, model.item)) {
             return;
         }
 
@@ -718,6 +733,8 @@ function collectionChecks(
     }
 
     function checkNativeGroup(node: TSESTree.CallExpression) {
+        const [collection, iteratee] = node.arguments;
+
         if (
             !methods.has("groupBy") ||
             node.optional ||
@@ -726,13 +743,11 @@ function collectionChecks(
             !isIdentifier(node.callee.object) ||
             !["Object", "Map"].includes(node.callee.object.name) ||
             !global(node.callee.object) ||
-            isSpreadElement(node.arguments[0]) ||
-            !array(node.arguments[0])
+            isSpreadElement(collection) ||
+            !array(collection)
         ) {
             return;
         }
-
-        const [collection, iteratee] = node.arguments;
 
         if (isSpreadElement(iteratee)) {
             report(node, "groupBy", false, []);
@@ -779,14 +794,18 @@ function collectionChecks(
         if (
             isSpreadElement(key) ||
             !isArrayExpression(value) ||
-            value.elements.length !== 2 ||
-            !isSpreadElement(value.elements[0]) ||
-            !isIdentifier(value.elements[1])
+            value.elements.length !== 2
         ) {
             return;
         }
 
-        const previous = value.elements[0].argument;
+        const [spread, item] = value.elements;
+
+        if (!isSpreadElement(spread) || !isIdentifier(item)) {
+            return;
+        }
+
+        const previous = spread.argument;
 
         if (
             !isLogicalExpression(previous) ||
@@ -797,9 +816,14 @@ function collectionChecks(
             previous.left.optional ||
             !member(previous.left.callee, "get") ||
             !same(previous.left.callee.object, map) ||
-            previous.left.arguments.length !== 1 ||
-            source.getText(previous.left.arguments[0]) !== source.getText(key)
+            previous.left.arguments.length !== 1
         ) {
+            return;
+        }
+
+        const [previousKey] = previous.left.arguments;
+
+        if (source.getText(previousKey) !== source.getText(key)) {
             return;
         }
 
@@ -816,13 +840,14 @@ function collectionChecks(
             }
 
             const { parent } = ancestor;
+            const parameter = first(ancestor.params);
 
             if (
                 isCallExpression(parent) &&
                 member(parent.callee, "forEach") &&
                 array(parent.callee.object) &&
-                isIdentifier(ancestor.params[0]) &&
-                same(value.elements[1], ancestor.params[0])
+                isIdentifier(parameter) &&
+                same(item, parameter)
             ) {
                 report(node, "groupBy", false, []);
             }
@@ -889,8 +914,7 @@ function collectionChecks(
             !numeric(typeOf(step)) ||
             !isVariableDeclaration(batch) ||
             batch.kind !== "const" ||
-            batch.declarations.length !== 1 ||
-            !isIdentifier(batch.declarations[0].id)
+            batch.declarations.length !== 1
         ) {
             return;
         }
@@ -899,20 +923,28 @@ function collectionChecks(
         const slice = declaration.init;
 
         if (
+            !isIdentifier(declaration.id) ||
             !isCallExpression(slice) ||
             slice.optional ||
             !member(slice.callee, "slice") ||
             !same(slice.callee.object, collection) ||
-            slice.arguments.length !== 2 ||
-            !same(slice.arguments[0], index.id) ||
-            !isBinaryExpression(slice.arguments[1]) ||
-            slice.arguments[1].operator !== "+" ||
-            !same(slice.arguments[1].left, index.id)
+            slice.arguments.length !== 2
         ) {
             return;
         }
 
-        const endStep = slice.arguments[1].right;
+        const [start, finish] = slice.arguments;
+
+        if (
+            !same(start, index.id) ||
+            !isBinaryExpression(finish) ||
+            finish.operator !== "+" ||
+            !same(finish.left, index.id)
+        ) {
+            return;
+        }
+
+        const endStep = finish.right;
 
         if (
             isIdentifier(step)
@@ -933,11 +965,14 @@ function collectionChecks(
             slice.callee.object,
         ]);
         const offsetUsed =
-            variable(index.id)?.references.some(
-                (ref) =>
-                    ref.identifier.range[0] >= batch.range[1] &&
-                    within(ref.identifier, node.body.range)
-            ) ?? true;
+            variable(index.id)?.references.some(({ identifier }) => {
+                const [start] = identifier.range;
+
+                return (
+                    start >= batch.range[1] &&
+                    within(identifier, node.body.range)
+                );
+            }) ?? true;
         const dynamic = [...descendants(node.body, source)].some(
             (entry) =>
                 isCallExpression(entry) &&

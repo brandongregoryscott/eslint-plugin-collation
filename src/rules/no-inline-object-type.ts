@@ -89,7 +89,9 @@ const noInlineObjectType = createRule<
                 // Bindings declared inside the object type move with it.
                 const [start, end] = scope.block.range;
 
-                if (start < type.range[0] || end > type.range[1]) {
+                const [typeStart, typeEnd] = type.range;
+
+                if (start < typeStart || end > typeEnd) {
                     return false;
                 }
             }
@@ -254,10 +256,11 @@ function signatureName(node: FunctionNode): string | undefined {
     }
 
     const property = call.parent;
+    const [argument] = call.arguments;
 
     if (
         call.arguments.length === 1 &&
-        call.arguments[0] === node &&
+        argument === node &&
         isProperty(property) &&
         property.value === call &&
         !property.computed &&

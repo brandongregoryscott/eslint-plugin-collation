@@ -1,5 +1,6 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import isEmpty from "lodash/isEmpty";
+import last from "lodash/last";
 import sortBy from "lodash/sortBy";
 import type { CommentedNode } from "../utils/node-comment-utils";
 import { RuleName } from "../enums/rule-name";
@@ -83,16 +84,19 @@ const groupExports = createRule({
                 listRange
             );
             const inside = source.getCommentsInside(node);
+            const [listStart, listEnd] = listRange;
+            const [nodeStart, nodeEnd] = node.range;
+            const [firstLeading] = leading;
             const beforeList = retainEnvelope
                 ? []
-                : inside.filter((comment) => comment.range[1] <= listRange[0]);
+                : inside.filter((comment) => comment.range[1] <= listStart);
             const afterList = retainEnvelope
                 ? []
-                : inside.filter((comment) => comment.range[0] >= listRange[1]);
+                : inside.filter(({ range: [start] }) => start >= listEnd);
 
             const range: TSESTree.Range = [
-                leading[0]?.range[0] ?? node.range[0],
-                trailing[trailing.length - 1]?.range[1] ?? node.range[1],
+                firstLeading?.range[0] ?? nodeStart,
+                last(trailing)?.range[1] ?? nodeEnd,
             ];
 
             if (isEmpty(items)) {
@@ -101,9 +105,8 @@ const groupExports = createRule({
                         ...leading,
                         ...beforeList,
                         ...inside.filter(
-                            (comment) =>
-                                comment.range[0] >= listRange[0] &&
-                                comment.range[1] <= listRange[1]
+                            ({ range: [start, end] }) =>
+                                start >= listStart && end <= listEnd
                         ),
                         ...afterList,
                         ...trailing,
@@ -113,7 +116,10 @@ const groupExports = createRule({
                 };
             }
 
-            items[0].leading.unshift(...leading, ...beforeList);
+            const [firstItem] = items;
+
+            firstItem.leading.unshift(...leading, ...beforeList);
+            // eslint-disable-next-line collation/prefer-lodash -- The guard guarantees a last item, but Lodash types it as possibly undefined.
             items[items.length - 1].trailing.push(...afterList, ...trailing);
 
             return { emptyComments: [], items, range };
@@ -167,7 +173,9 @@ const groupExports = createRule({
                 if (isEmpty(entry.items)) {
                     pending.push(...entry.emptyComments);
                 } else {
-                    entry.items[0].leading.unshift(...pending);
+                    const [firstItem] = entry.items;
+
+                    firstItem.leading.unshift(...pending);
                     pending = [];
                     items.push(...entry.items);
                 }
@@ -182,6 +190,7 @@ const groupExports = createRule({
             }
 
             if (!isEmpty(pending) && !isEmpty(items)) {
+                // eslint-disable-next-line collation/prefer-lodash -- Items is nonempty here, but Lodash types the last item as possibly undefined.
                 items[items.length - 1].trailing.push(...pending);
             }
 
@@ -193,10 +202,14 @@ const groupExports = createRule({
                     .join(" ")} \n}`;
             }
 
-            edits[0].text =
-                source.text.slice(first.range[0], firstRange[0]) +
+            const [firstEdit] = edits;
+            const [exportStart, exportEnd] = first.range;
+            const [listStart, listEnd] = firstRange;
+
+            firstEdit.text =
+                source.text.slice(exportStart, listStart) +
                 list +
-                source.text.slice(firstRange[1], first.range[1]);
+                source.text.slice(listEnd, exportEnd);
 
             return edits;
         }
@@ -206,14 +219,14 @@ const groupExports = createRule({
                 const groups = findGroups();
                 const edits = groups.flatMap(combine);
 
-                for (const group of groups) {
+                for (const [first] of groups) {
                     context.report({
                         fix: (fixer) =>
                             edits.map((edit) =>
                                 fixer.replaceTextRange(edit.range, edit.text)
                             ),
                         messageId: "groupExports",
-                        node: group[0],
+                        node: first,
                     });
                 }
             },

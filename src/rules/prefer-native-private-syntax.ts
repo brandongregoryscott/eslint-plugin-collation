@@ -26,14 +26,12 @@ const preferNativePrivateSyntax = createRule({
                         return null;
                     }
 
-                    const end =
-                        keyword.range[1] +
-                        (context.sourceCode.text[keyword.range[1]] === " "
-                            ? 1
-                            : 0);
+                    const [start, end] = keyword.range;
+                    const removeTo =
+                        end + (context.sourceCode.text[end] === " " ? 1 : 0);
 
                     return [
-                        fixer.removeRange([keyword.range[0], end]),
+                        fixer.removeRange([start, removeTo]),
                         fixer.insertTextBefore(node.key, "#"),
                     ];
                 },

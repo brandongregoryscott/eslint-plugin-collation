@@ -4,6 +4,8 @@ import type {
     RuleFixer,
     SourceCode,
 } from "@typescript-eslint/utils/ts-eslint";
+import isString from "lodash/isString";
+import last from "lodash/last";
 import { freshName } from "./ast";
 import {
     isExpressionStatement,
@@ -112,29 +114,31 @@ function lodashImports(source: SourceCode, module: string) {
                 );
 
                 if (declaration != null) {
-                    const last =
-                        declaration.specifiers[
-                            declaration.specifiers.length - 1
-                        ];
+                    const { specifiers } = declaration;
+                    // eslint-disable-next-line collation/prefer-lodash -- The matched declaration has a named specifier, so the last specifier exists.
+                    const lastSpecifier = specifiers[specifiers.length - 1];
 
-                    return fixer.insertTextAfter(last, `, ${specifier}`);
+                    return fixer.insertTextAfter(
+                        lastSpecifier,
+                        `, ${specifier}`
+                    );
                 }
 
                 const statement = `import { ${specifier} } from ${JSON.stringify(
                     module
                 )};`;
-                const last = imports[imports.length - 1];
+                const lastImport = last(imports);
 
-                if (last != null) {
-                    return fixer.insertTextAfter(last, `\n${statement}`);
+                if (lastImport != null) {
+                    return fixer.insertTextAfter(lastImport, `\n${statement}`);
                 }
 
                 const directives = source.ast.body.filter(
                     (entry) =>
                         isExpressionStatement(entry) &&
-                        typeof entry.directive === "string"
+                        isString(entry.directive)
                 );
-                const directive = directives[directives.length - 1];
+                const directive = last(directives);
 
                 if (directive != null) {
                     return fixer.insertTextAfter(directive, `\n${statement}`);

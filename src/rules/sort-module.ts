@@ -1,6 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
 import isEmpty from "lodash/isEmpty";
+import last from "lodash/last";
 import sortBy from "lodash/sortBy";
 import type { ModuleStatement } from "../utils/module-order-fixer";
 import { RuleName } from "../enums/rule-name";
@@ -269,7 +270,7 @@ function callableExpression(
                 ? undefined
                 : callableExpression(argument, detector);
         const generics = node.typeArguments?.params ?? [];
-        const props = typeName(generics[generics.length - 1]);
+        const props = typeName(last(generics));
 
         return {
             component: true,
