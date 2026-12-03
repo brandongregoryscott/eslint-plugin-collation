@@ -1,6 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
 import { ASTUtils } from "@typescript-eslint/utils";
+import first from "lodash/first";
 import type { FunctionNode } from "./ast";
 import { descendants, functionName } from "./ast";
 import {
@@ -57,7 +58,7 @@ class ReactComponentDetector {
 
         if (
             isCallExpression(parent) &&
-            parent.arguments[0] === current &&
+            first(parent.arguments) === current &&
             this.isComponentWrapper(parent)
         ) {
             return true;

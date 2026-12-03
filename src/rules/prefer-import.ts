@@ -2,6 +2,7 @@ import type { JSONSchema, TSESTree } from "@typescript-eslint/utils";
 import isArray from "lodash/isArray";
 import isEmpty from "lodash/isEmpty";
 import kebabCase from "lodash/kebabCase";
+import last from "lodash/last";
 import { minimatch } from "minimatch";
 import type { CommentedNode } from "../utils/node-comment-utils";
 import { RuleName } from "../enums/rule-name";
@@ -59,7 +60,8 @@ const preferImport = createRule<
     [PreferImportOptions],
     "bannedGlobalType" | "preferImport" | "preferImportMultiple"
 >({
-    create(context, [options]) {
+    create(context, ruleOptions) {
+        const [options] = ruleOptions;
         const source = context.sourceCode;
 
         const asArray = (
@@ -239,12 +241,14 @@ const preferImport = createRule<
                 ([module, names]) => `'${names.join(", ")}' from '${module}'`
             );
 
+            const [firstPhrase] = phrases;
+            const [firstGroup] = groups;
             const message =
                 phrases.length === 1
-                    ? `Import ${phrases[0]}.`
-                    : `Import ${phrases.slice(0, -1).join(", ")}, and ${
-                          phrases[phrases.length - 1]
-                      }.`;
+                    ? `Import ${firstPhrase}.`
+                    : `Import ${phrases.slice(0, -1).join(", ")}, and ${last(
+                          phrases
+                      )}.`;
 
             context.report({
                 data: {
@@ -252,7 +256,7 @@ const preferImport = createRule<
                         .flatMap((group) => group.names)
                         .join(", "),
                     message,
-                    replacementModuleSpecifier: groups[0].module,
+                    replacementModuleSpecifier: firstGroup.module,
                 },
                 fix(fixer) {
                     const output = groups.flatMap((group) =>
@@ -267,10 +271,10 @@ const preferImport = createRule<
 
                     const staticNamedOnly =
                         groups.length === 1 &&
-                        !groups[0].rule.replacementModuleSpecifier.includes(
+                        !firstGroup.rule.replacementModuleSpecifier.includes(
                             "{importName}"
                         ) &&
-                        groups[0].rule.replaceAsDefault !== true;
+                        firstGroup.rule.replaceAsDefault !== true;
 
                     // Preserve the trailing newline specified by the tests for
                     // a complete static replacement without comments.
@@ -303,19 +307,20 @@ const preferImport = createRule<
                 isImportDeclaration(node)
             );
 
-            const lastImport = imports[imports.length - 1];
+            const lastImport = last(imports);
             const seen = new Set<number>();
 
             for (const scope of source.scopeManager?.scopes ?? []) {
                 for (const reference of scope.references) {
                     const { identifier } = reference;
+                    const [start] = identifier.range;
 
                     if (isJSXClosingElement(identifier.parent)) {
                         continue;
                     }
 
                     if (
-                        seen.has(identifier.range[0]) ||
+                        seen.has(start) ||
                         (reference.resolved != null &&
                             !isEmpty(reference.resolved.defs))
                     ) {
@@ -333,7 +338,7 @@ const preferImport = createRule<
                         continue;
                     }
 
-                    seen.add(identifier.range[0]);
+                    seen.add(start);
 
                     const module = destination(rule, identifier.name);
 

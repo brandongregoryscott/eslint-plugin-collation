@@ -13,17 +13,6 @@ import {
 } from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
 
-// Restrict sorting to identifier paths; computed access and call results can
-// evaluate side effects even when the outer node is a member expression.
-function isDependencyReference(node: null | TSESTree.Node): boolean {
-    return (
-        isIdentifier(node) ||
-        (isMemberExpression(node) &&
-            !node.computed &&
-            isDependencyReference(node.object))
-    );
-}
-
 const HOOK_NAMES = ["useEffect", "useMemo", "useCallback"];
 
 const sortDependencyList = createRule({
@@ -86,5 +75,16 @@ const sortDependencyList = createRule({
     },
     name: RuleName.SortDependencyList,
 });
+
+// Restrict sorting to identifier paths; computed access and call results can
+// evaluate side effects even when the outer node is a member expression.
+function isDependencyReference(node: null | TSESTree.Node): boolean {
+    return (
+        isIdentifier(node) ||
+        (isMemberExpression(node) &&
+            !node.computed &&
+            isDependencyReference(node.object))
+    );
+}
 
 export { sortDependencyList };

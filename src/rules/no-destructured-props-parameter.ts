@@ -26,6 +26,7 @@ const noDestructuredPropsParameter = createRule({
                 return;
             }
 
+            const [move] = moves;
             const safety = mover.safety(node, moves);
 
             context.report({
@@ -34,7 +35,7 @@ const noDestructuredPropsParameter = createRule({
                         ? (fixer) => mover.fix(node, moves, fixer)
                         : undefined,
                 messageId: "destructureInBody",
-                node: moves[0].pattern,
+                node: move.pattern,
                 suggest:
                     safety === SafetyClassification.Review
                         ? [

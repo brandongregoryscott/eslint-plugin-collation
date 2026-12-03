@@ -1,5 +1,6 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
+import isEmpty from "lodash/isEmpty";
 import { descendants } from "./ast";
 import {
     isDecorator,
@@ -26,6 +27,105 @@ function unwrapExpression(node: TSESTree.Node): TSESTree.Node {
     }
 
     return node;
+}
+
+function reorderStatements(
+    original: ModuleStatement[],
+    sorted: ModuleStatement[],
+    source: SourceCode
+): { range: TSESTree.Range; text: string } | undefined {
+    if (!movesSafely(original, sorted, source)) {
+        return undefined;
+    }
+
+    if (
+        sorted.some((node, index) => {
+            if (sorted[index] === original[index]) {
+                return false;
+            }
+
+            const following = original[index + 1];
+
+            if (following == null) {
+                return canContinueStatement(
+                    node,
+                    source.getTokenAfter(original[index]),
+                    source
+                );
+            }
+
+            return (
+                following === sorted[index + 1] &&
+                canContinueStatement(
+                    node,
+                    source.getFirstToken(following),
+                    source
+                )
+            );
+        })
+    ) {
+        return undefined;
+    }
+
+    const ranges = original.map((node) => statementRange(node, source));
+    const [[start]] = ranges;
+    // eslint-disable-next-line collation/prefer-lodash -- This reorder has at least two statements, so the final range exists.
+    const [, end] = ranges[ranges.length - 1];
+
+    if (
+        source
+            .getAllComments()
+            .some(
+                ({ range: [commentStart, commentEnd], value }) =>
+                    commentStart < end &&
+                    commentEnd > start &&
+                    /\beslint-(?:disable|enable)\b/.test(value)
+            )
+    ) {
+        return undefined;
+    }
+
+    const newline = source.text.includes("\r\n") ? "\r\n" : "\n";
+    const chunks = new Map(
+        original.map((entry, index) => [
+            entry,
+            source.text.slice(...ranges[index]),
+        ])
+    );
+
+    const text = sorted.map((entry, index) => {
+        const chunk = chunks.get(entry);
+        const after = ranges[index + 1];
+
+        if (after == null) {
+            const [, chunkEnd] = statementRange(entry, source);
+            const trailing = source
+                .getCommentsAfter(entry)
+                .find((comment) => comment.range[1] === chunkEnd);
+            const suffix = source.text.slice(end);
+
+            return trailing?.type === "Line" &&
+                !isEmpty(suffix) &&
+                !/^[^\S\r\n\u2028\u2029]*[\r\n\u2028\u2029]/.test(suffix)
+                ? chunk + newline
+                : chunk;
+        }
+
+        const [nextStart] = after;
+        const gap = source.text.slice(ranges[index][1], nextStart);
+
+        if (/^[^\S\r\n\u2028\u2029]*[\r\n\u2028\u2029]/.test(gap)) {
+            return chunk + gap;
+        }
+
+        const detached = gap.trim();
+
+        return (
+            chunk + (isEmpty(detached) ? newline : newline + detached + newline)
+        );
+    });
+
+    return { range: [start, end], text: text.join("") };
 }
 
 function isPassiveClass(
@@ -76,7 +176,7 @@ function isPassiveExpression(
                     isPassiveExpression(property.value, source)
             );
         case "TemplateLiteral":
-            return node.expressions.length === 0;
+            return isEmpty(node.expressions);
         default:
             return false;
     }
@@ -263,103 +363,6 @@ function canContinueStatement(
         declaration?.type !== "ClassDeclaration" &&
         declaration?.type !== "FunctionDeclaration"
     );
-}
-
-function reorderStatements(
-    original: ModuleStatement[],
-    sorted: ModuleStatement[],
-    source: SourceCode
-): { range: TSESTree.Range; text: string } | undefined {
-    if (!movesSafely(original, sorted, source)) {
-        return undefined;
-    }
-
-    if (
-        sorted.some((node, index) => {
-            if (sorted[index] === original[index]) {
-                return false;
-            }
-
-            const following = original[index + 1];
-
-            if (following == null) {
-                return canContinueStatement(
-                    node,
-                    source.getTokenAfter(original[index]),
-                    source
-                );
-            }
-
-            return (
-                following === sorted[index + 1] &&
-                canContinueStatement(
-                    node,
-                    source.getFirstToken(following),
-                    source
-                )
-            );
-        })
-    ) {
-        return undefined;
-    }
-
-    const ranges = original.map((node) => statementRange(node, source));
-    const [[start]] = ranges;
-    const [, end] = ranges[ranges.length - 1];
-
-    if (
-        source
-            .getAllComments()
-            .some(
-                (comment) =>
-                    comment.range[0] < end &&
-                    comment.range[1] > start &&
-                    /\beslint-(?:disable|enable)\b/.test(comment.value)
-            )
-    ) {
-        return undefined;
-    }
-
-    const newline = source.text.includes("\r\n") ? "\r\n" : "\n";
-    const chunks = new Map(
-        original.map((entry, index) => [
-            entry,
-            source.text.slice(...ranges[index]),
-        ])
-    );
-
-    const text = sorted.map((entry, index) => {
-        const chunk = chunks.get(entry);
-        const after = ranges[index + 1];
-
-        if (after == null) {
-            const [, chunkEnd] = statementRange(entry, source);
-            const trailing = source
-                .getCommentsAfter(entry)
-                .find((comment) => comment.range[1] === chunkEnd);
-            const suffix = source.text.slice(end);
-
-            return trailing?.type === "Line" &&
-                suffix.length > 0 &&
-                !/^[^\S\r\n\u2028\u2029]*[\r\n\u2028\u2029]/.test(suffix)
-                ? chunk + newline
-                : chunk;
-        }
-
-        const gap = source.text.slice(ranges[index][1], after[0]);
-
-        if (/^[^\S\r\n\u2028\u2029]*[\r\n\u2028\u2029]/.test(gap)) {
-            return chunk + gap;
-        }
-
-        const detached = gap.trim();
-
-        return (
-            chunk + (detached === "" ? newline : newline + detached + newline)
-        );
-    });
-
-    return { range: [start, end], text: text.join("") };
 }
 
 export type { ModuleStatement };

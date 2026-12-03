@@ -1,6 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
 import isArray from "lodash/isArray";
+import last from "lodash/last";
 import {
     isArrayPattern,
     isAssignmentPattern,
@@ -164,14 +165,19 @@ function exportListRange(
         return undefined;
     }
 
-    const last = node.specifiers[node.specifiers.length - 1] ?? open;
-    const close = source.getTokenAfter(last, (token) => token.value === "}");
+    const boundary = last(node.specifiers) ?? open;
+    const close = source.getTokenAfter(
+        boundary,
+        (token) => token.value === "}"
+    );
 
     if (close == null) {
         return undefined;
     }
 
-    return [open.range[0], close.range[1]];
+    const [start] = open.range;
+
+    return [start, close.range[1]];
 }
 
 function freshName(base: string, used: Set<string>): string {

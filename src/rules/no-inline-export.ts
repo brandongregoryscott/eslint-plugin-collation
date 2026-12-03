@@ -32,30 +32,32 @@ const noInlineExport = createRule({
 
             context.report({
                 fix(fixer) {
+                    const [declarationStart] = declaration.range;
                     const removals = source
                         .getTokens(node)
                         .filter(
                             (token) =>
-                                token.range[1] <= declaration.range[0] &&
+                                token.range[1] <= declarationStart &&
                                 (token.value === "export" ||
                                     token.value === "default")
                         );
 
-                    const fixes = removals.map((token) =>
+                    const fixes = removals.map(({ range: [start, end] }) =>
                         fixer.removeRange([
-                            token.range[0],
-                            token.range[1] +
-                                (source.text[token.range[1]] === " " ? 1 : 0),
+                            start,
+                            end + (source.text[end] === " " ? 1 : 0),
                         ])
                     );
 
+                    const [defaultName] = names;
                     const text = isExportDefaultDeclaration(node)
-                        ? `export default ${names[0]};`
+                        ? `export default ${defaultName};`
                         : `export { ${names.join(", ")} };`;
 
                     const { parent } = node;
 
                     if (isTSModuleBlock(parent)) {
+                        // eslint-disable-next-line collation/prefer-lodash -- The current export guarantees a last statement in this body.
                         const last = parent.body[parent.body.length - 1];
 
                         fixes.push(fixer.insertTextAfter(last, `\n${text}`));

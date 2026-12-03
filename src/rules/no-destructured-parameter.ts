@@ -14,7 +14,8 @@ type Options = {
 };
 
 const noDestructuredParameter = createRule<[Options], "destructureInBody">({
-    create(context, [options]) {
+    create(context, ruleOptions) {
+        const [options] = ruleOptions;
         const mover = new ParameterMover(context.sourceCode);
         const react = new ReactComponentDetector(context.sourceCode);
 

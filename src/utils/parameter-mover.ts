@@ -1,6 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode, RuleFixer } from "@typescript-eslint/utils/ts-eslint";
-import { isString } from "lodash";
+import isEmpty from "lodash/isEmpty";
+import isString from "lodash/isString";
 import type { FunctionNode, Pattern } from "./ast";
 import { SafetyClassification } from "../enums/safety-classification";
 import { declarationNames, descendants, freshName, isPattern } from "./ast";
@@ -43,21 +44,20 @@ class ParameterMover {
             return null;
         }
 
-        const fixes = moves.map((move) =>
-            fixer.replaceTextRange(
-                [
-                    move.pattern.range[0],
-                    move.pattern.typeAnnotation?.range[0] ??
-                        move.pattern.range[1],
-                ],
-                move.replacement
-            )
-        );
+        const fixes = moves.map(({ pattern, replacement }) => {
+            const [start, end] = pattern.range;
+
+            return fixer.replaceTextRange(
+                [start, pattern.typeAnnotation?.range[0] ?? end],
+                replacement
+            );
+        });
 
         const declarations = moves.map((move) => move.declaration).join("\n");
 
         if (isBlockStatement(node.body)) {
-            let position = node.body.range[0] + 1;
+            const [start] = node.body.range;
+            let position = start + 1;
 
             for (const statement of node.body.body) {
                 if (
@@ -103,7 +103,9 @@ class ParameterMover {
         return fixes;
     }
 
-    plan({ baseName, firstOnly = false, node }: ParameterPlanOptions) {
+    plan(options: ParameterPlanOptions) {
+        const { baseName, firstOnly = false, node } = options;
+
         const used = new Set<string>();
 
         for (const child of descendants(node, this.#source)) {
@@ -135,23 +137,22 @@ class ParameterMover {
                 used
             );
             const annotation = param.typeAnnotation;
-            const end = annotation?.range[0] ?? param.range[1];
+            const [start, paramEnd] = param.range;
+            const end = annotation?.range[0] ?? paramEnd;
 
-            const patternText = this.#source.text
-                .slice(param.range[0], end)
-                .trimEnd();
+            const patternText = this.#source.text.slice(start, end).trimEnd();
 
             // Whitespace before a type annotation is part of the moved pattern
             // when it contains a line comment.
-            const text = this.#source.text.slice(param.range[0], end);
+            const text = this.#source.text.slice(start, end);
             const bindingText = text.includes("//") ? text : patternText;
 
             const variables = this.#source
                 .getDeclaredVariables(node)
                 .filter((variable) =>
                     variable.identifiers.some(
-                        (id) =>
-                            id.range[0] >= param.range[0] && id.range[1] <= end
+                        ({ range: [idStart, idEnd] }) =>
+                            idStart >= start && idEnd <= end
                     )
                 );
 
@@ -229,9 +230,12 @@ class ParameterMover {
         if (
             variables.some((variable) =>
                 variable.references.some(
-                    (reference) =>
-                        reference.identifier.range[0] < bodyStart &&
-                        reference.init !== true
+                    ({
+                        identifier: {
+                            range: [start],
+                        },
+                        init,
+                    }) => start < bodyStart && init !== true
                 )
             )
         ) {
@@ -247,11 +251,11 @@ class ParameterMover {
                         !isLiteral(child.right) &&
                         !(
                             isObjectExpression(child.right) &&
-                            child.right.properties.length === 0
+                            isEmpty(child.right.properties)
                         ) &&
                         !(
                             isArrayExpression(child.right) &&
-                            child.right.elements.length === 0
+                            isEmpty(child.right.elements)
                         )) ||
                     (isProperty(child) && child.computed)
                 ) {
