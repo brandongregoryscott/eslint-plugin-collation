@@ -49,8 +49,23 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
             code: codeBlock`
                 items.map((item): { id: string } => ({ id: item.id }));
             `,
-            errors: [{ messageId: "noInlineObjectType" }],
-            name: "reports the return type of an anonymous callback",
+            errors: [
+                {
+                    messageId: "noInlineObjectType",
+                    suggestions: [
+                        {
+                            data: { typeName: "CallbackResult" },
+                            messageId: "extractNamedType",
+                            output: codeBlock`
+                                type CallbackResult = { id: string };
+
+                                items.map((item): CallbackResult => ({ id: item.id }));
+                            `,
+                        },
+                    ],
+                },
+            ],
+            name: "suggests extracting the return type of an anonymous callback",
             output: null,
         },
         {
@@ -60,7 +75,7 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
                     render: vi.fn(({ output }: { output: Output }) => output),
                 }));
             `,
-            errors: [{ messageId: "noInlineObjectType" }],
+            errors: [{ messageId: "noInlineObjectType", suggestions: [] }],
             name: "reports a callback that captures a shadowing type parameter",
             output: null,
         },
@@ -70,7 +85,7 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
                     return { output: value };
                 });
             `,
-            errors: [{ messageId: "noInlineObjectType" }],
+            errors: [{ messageId: "noInlineObjectType", suggestions: [] }],
             name: "reports a named callback return type that queries a parameter",
             output: null,
         },
@@ -100,34 +115,102 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
                     build(): { builder: this } {
                         return { builder: this };
                     }
+
+                    copy(): { builder: typeof this } {
+                        return { builder: this };
+                    }
                 }
             `,
-            errors: [{ messageId: "noInlineObjectType" }],
+            errors: [
+                { messageId: "noInlineObjectType", suggestions: [] },
+                { messageId: "noInlineObjectType", suggestions: [] },
+            ],
             name: "reports contextual this types without moving them out of the class",
             output: null,
         },
         {
             code: codeBlock`
+                run(<Output,>(options: { output: Output }) => options.output);
+            `,
+            errors: [{ messageId: "noInlineObjectType", suggestions: [] }],
+            name: "reports an anonymous callback that captures its own type parameter",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                type CallbackParams = { old: string };
                 items.map(({ id }: { id: string }) => id);
             `,
-            errors: [{ messageId: "noInlineObjectType" }],
-            name: "reports an anonymous destructured callback",
+            errors: [
+                {
+                    messageId: "noInlineObjectType",
+                    suggestions: [
+                        {
+                            data: { typeName: "CallbackParams2" },
+                            messageId: "extractNamedType",
+                            output: codeBlock`
+                                type CallbackParams = { old: string };
+                                type CallbackParams2 = { id: string };
+
+                                items.map(({ id }: CallbackParams2) => id);
+                            `,
+                        },
+                    ],
+                },
+            ],
+            name: "suggests a collision-free name for an anonymous destructured callback",
             output: null,
         },
         {
             code: codeBlock`
                 const arr = [1, 2, 3].map(function(x: { value: number }) { return x.value; });
             `,
-            errors: [{ messageId: "noInlineObjectType" }],
-            name: "reports an anonymous function expression callback",
+            errors: [
+                {
+                    messageId: "noInlineObjectType",
+                    suggestions: [
+                        {
+                            data: { typeName: "callbackXInput" },
+                            messageId: "extractNamedType",
+                            output: codeBlock`
+                                type callbackXInput = { value: number };
+
+                                const arr = [1, 2, 3].map(function(x: callbackXInput) { return x.value; });
+                            `,
+                        },
+                    ],
+                },
+            ],
+            name: "uses the configured naming pattern in an anonymous callback suggestion",
+            options: [
+                {
+                    parameterTypeNamePattern:
+                        "{{functionName}}{{upperFirstParamName}}Input",
+                },
+            ],
             output: null,
         },
         {
             code: codeBlock`
                 const arr = [1, 2, 3].map((x: { value: number }) => { return x.value; });
             `,
-            errors: [{ messageId: "noInlineObjectType" }],
-            name: "reports an anonymous arrow callback",
+            errors: [
+                {
+                    messageId: "noInlineObjectType",
+                    suggestions: [
+                        {
+                            data: { typeName: "CallbackX" },
+                            messageId: "extractNamedType",
+                            output: codeBlock`
+                                type CallbackX = { value: number };
+
+                                const arr = [1, 2, 3].map((x: CallbackX) => { return x.value; });
+                            `,
+                        },
+                    ],
+                },
+            ],
+            name: "suggests extracting a parameter type for an anonymous arrow callback",
             output: null,
         },
         {

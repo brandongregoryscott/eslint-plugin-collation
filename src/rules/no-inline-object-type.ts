@@ -1,5 +1,5 @@
 import type { TSESTree } from "@typescript-eslint/utils";
-import type { Scope } from "@typescript-eslint/utils/ts-eslint";
+import type { RuleFixer, Scope } from "@typescript-eslint/utils/ts-eslint";
 import upperFirst from "lodash/upperFirst";
 import type { FunctionNode } from "../utils/ast";
 import { RuleName } from "../enums/rule-name";
@@ -14,6 +14,8 @@ import {
     isCallExpression,
     isIdentifier,
     isProperty,
+    isThisExpression,
+    isTSThisType,
     isTSTypeLiteral,
 } from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
@@ -47,7 +49,10 @@ function signatureName(node: FunctionNode): string | undefined {
     return undefined;
 }
 
-const noInlineObjectType = createRule<[Options], "noInlineObjectType">({
+const noInlineObjectType = createRule<
+    [Options],
+    "extractNamedType" | "noInlineObjectType"
+>({
     create(context, [options]) {
         const source = context.sourceCode;
         const usedNames = new Set<string>();
@@ -94,10 +99,7 @@ const noInlineObjectType = createRule<[Options], "noInlineObjectType">({
             }
 
             for (const child of descendants(type, source)) {
-                if (
-                    child.type === "ThisExpression" ||
-                    child.type === "TSThisType"
-                ) {
+                if (isThisExpression(child) || isTSThisType(child)) {
                     return false;
                 }
 
@@ -119,7 +121,7 @@ const noInlineObjectType = createRule<[Options], "noInlineObjectType">({
         }
 
         function check(node: FunctionNode) {
-            const name = signatureName(node);
+            const stableName = signatureName(node);
             const target = statementContainer(node);
 
             const parameterNames = new Set(
@@ -142,7 +144,7 @@ const noInlineObjectType = createRule<[Options], "noInlineObjectType">({
 
                 const type = annotation.typeAnnotation;
 
-                if (name == null || !canExtract(type, target)) {
+                if (!canExtract(type, target)) {
                     context.report({
                         messageId: "noInlineObjectType",
                         node: type,
@@ -151,6 +153,7 @@ const noInlineObjectType = createRule<[Options], "noInlineObjectType">({
                     return;
                 }
 
+                const name = stableName ?? "callback";
                 const pattern =
                     paramName == null
                         ? options.returnTypeNamePattern ??
@@ -171,24 +174,39 @@ const noInlineObjectType = createRule<[Options], "noInlineObjectType">({
                     (match, key: string) => values[key] ?? match
                 );
 
-                const typeName = freshName(base, usedNames);
+                const typeName = freshName(
+                    base,
+                    stableName == null ? new Set(usedNames) : usedNames
+                );
                 const indent =
                     source.lines[target.loc.start.line - 1]?.match(
                         /^\s*/
                     )?.[0] ?? "";
 
+                const fix = (fixer: RuleFixer) => [
+                    fixer.insertTextBefore(
+                        target,
+                        `type ${typeName} = ${source.getText(
+                            type
+                        )};\n\n${indent}`
+                    ),
+                    fixer.replaceText(type, typeName),
+                ];
+
                 context.report({
-                    fix: (fixer) => [
-                        fixer.insertTextBefore(
-                            target,
-                            `type ${typeName} = ${source.getText(
-                                type
-                            )};\n\n${indent}`
-                        ),
-                        fixer.replaceText(type, typeName),
-                    ],
+                    fix: stableName == null ? undefined : fix,
                     messageId: "noInlineObjectType",
                     node: type,
+                    suggest:
+                        stableName == null
+                            ? [
+                                  {
+                                      data: { typeName },
+                                      fix,
+                                      messageId: "extractNamedType",
+                                  },
+                              ]
+                            : undefined,
                 });
             };
 
@@ -222,7 +240,9 @@ const noInlineObjectType = createRule<[Options], "noInlineObjectType">({
     meta: {
         docs: { description: "Name object types used in function signatures." },
         fixable: "code",
+        hasSuggestions: true,
         messages: {
+            extractNamedType: "Extract to type '{{typeName}}'.",
             noInlineObjectType: "Extract this object type to a named type.",
         },
         schema: [

@@ -216,6 +216,12 @@ function isSpreadElement(
     return node?.type === "SpreadElement";
 }
 
+function isThisExpression(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.ThisExpression {
+    return node?.type === "ThisExpression";
+}
+
 function isTSAbstractMethodDefinition(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSAbstractMethodDefinition {
@@ -256,6 +262,12 @@ function isTSSatisfiesExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSSatisfiesExpression {
     return node?.type === "TSSatisfiesExpression";
+}
+
+function isTSThisType(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSThisType {
+    return node?.type === "TSThisType";
 }
 
 function isTSTypeAssertion(
@@ -331,6 +343,7 @@ export {
     isReturnStatement,
     isSequenceExpression,
     isSpreadElement,
+    isThisExpression,
     isTSAbstractMethodDefinition,
     isTSAsExpression,
     isTSMethodSignature,
@@ -338,6 +351,7 @@ export {
     isTSNonNullExpression,
     isTSQualifiedName,
     isTSSatisfiesExpression,
+    isTSThisType,
     isTSTypeAssertion,
     isTSTypeLiteral,
     isTSTypeReference,

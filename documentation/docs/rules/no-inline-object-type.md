@@ -176,7 +176,8 @@ function foo(options: FooOptions, config: FooConfig) {}
 ## Notes
 
 -   The rule also reports inline object types in callbacks. When a callback is the sole argument to a call assigned to an object property such as `render: vi.fn(callback)`, the rule can use the property name to name the type alias.
--   Autofix requires a stable name and a location where the extracted type keeps its original bindings. Callbacks without a name and types that depend on bindings unavailable at the insertion point receive a diagnostic only.
+-   When extraction preserves the original bindings, autofix uses the function's stable name. For anonymous callbacks, an editor suggestion uses `callback` as the function name in the configured naming pattern.
+-   Types that depend on bindings unavailable at the insertion point receive a diagnostic only.
 -   When a function has multiple inline object types (e.g., multiple parameters or both parameter and return type), each will be extracted separately. Running `eslint --fix` multiple times may be needed to fix all issues.
 -   The generated type is inserted directly above the statement containing the function.
 -   Using the parameter name in the type pattern (via `{{paramName}}` or `{{upperFirstParamName}}`) ensures unique type names when multiple parameters have inline object types.
