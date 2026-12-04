@@ -2,6 +2,7 @@ enum RuleName {
     ExhaustiveIndex = "exhaustive-index",
     GroupExports = "group-exports",
     NoDefaultExport = "no-default-export",
+    NoDependencyReexports = "no-dependency-reexports",
     NoDestructuredParameter = "no-destructured-parameter",
     NoDestructuredPropsParameter = "no-destructured-props-parameter",
     NoInlineExport = "no-inline-export",

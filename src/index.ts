@@ -4,6 +4,7 @@ import { RuleName } from "./enums/rule-name";
 import { exhaustiveIndex } from "./rules/exhaustive-index";
 import { groupExports } from "./rules/group-exports";
 import { noDefaultExport } from "./rules/no-default-export";
+import { noDependencyReexports } from "./rules/no-dependency-reexports";
 import { noDestructuredParameter } from "./rules/no-destructured-parameter";
 import { noDestructuredPropsParameter } from "./rules/no-destructured-props-parameter";
 import { noInlineExport } from "./rules/no-inline-export";
@@ -75,6 +76,7 @@ const rules = {
     [RuleName.ExhaustiveIndex]: exhaustiveIndex,
     [RuleName.GroupExports]: groupExports,
     [RuleName.NoDefaultExport]: noDefaultExport,
+    [RuleName.NoDependencyReexports]: noDependencyReexports,
     [RuleName.NoDestructuredParameter]: noDestructuredParameter,
     [RuleName.NoDestructuredPropsParameter]: noDestructuredPropsParameter,
     [RuleName.NoInlineExport]: noInlineExport,
