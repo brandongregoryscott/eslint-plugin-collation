@@ -56,7 +56,32 @@ describe("exhaustive-index", () => {
                     { data: { path: "./model" }, messageId: "missing" },
                 ],
                 filename,
-                name: "reports each missing sibling in a barrel with a directive",
+                name: "adds all missing siblings after a directive and existing export",
+                output: `"use client";\n;\n${screenExport}\n${publicExports}\n`,
+            },
+            {
+                code: "",
+                errors: [
+                    { data: { path: "./button" }, messageId: "missing" },
+                    { data: { path: "./model" }, messageId: "missing" },
+                ],
+                filename,
+                name: "fills an empty barrel while respecting exclusions",
+                options: exceptScreen,
+                output: `${publicExports}\n`,
+            },
+            {
+                code: `${publicExports.replaceAll(
+                    "\n",
+                    "\r\n"
+                )}\r\n// End of public exports`,
+                errors: [{ data: { path: "./screen" }, messageId: "missing" }],
+                filename,
+                name: "preserves comments and CRLF line endings",
+                output: `${publicExports.replaceAll(
+                    "\n",
+                    "\r\n"
+                )}\r\n// End of public exports\r\n${screenExport}\r\n`,
             },
             ...[
                 'export { Button } from "./button";',
@@ -74,12 +99,14 @@ describe("exhaustive-index", () => {
                 ],
                 filename,
                 options: exceptScreen,
+                output: `${statement}\nexport * from "./model";\nexport * from "./button";\n`,
             })),
             {
                 code: `${publicExports}\nexport { default as Screen } from "./screen";`,
                 errors: [{ data: { path: "./screen" }, messageId: "missing" }],
                 filename,
                 name: "requires a wildcard even for a default-only sibling",
+                output: `${publicExports}\nexport { default as Screen } from "./screen";\n${screenExport}\n`,
             },
             {
                 code: publicExports,
@@ -87,6 +114,7 @@ describe("exhaustive-index", () => {
                 filename,
                 name: "matches exclusions by exact filename including the extension",
                 options: [{ except: ["screen", "./screen.ts", "*.ts"] }],
+                output: `${publicExports}\n${screenExport}\n`,
             },
         ],
         valid: [

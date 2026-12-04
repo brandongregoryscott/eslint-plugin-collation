@@ -1,3 +1,4 @@
+import isEmpty from "lodash/isEmpty";
 import sortBy from "lodash/sortBy";
 import { readdirSync } from "node:fs";
 import { basename, dirname, extname, resolve } from "node:path";
@@ -75,6 +76,8 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
                     throw error;
                 }
 
+                const missingPaths = new Set<string>();
+
                 for (const entry of sortBy(entries, "name")) {
                     const { name } = entry;
 
@@ -90,12 +93,40 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
                     const path = `./${basename(name, extname(name))}`;
 
                     if (!sources.has(path)) {
-                        context.report({
-                            data: { path },
-                            messageId: "missing",
-                            node,
-                        });
+                        missingPaths.add(path);
                     }
+                }
+
+                const [firstPath] = missingPaths;
+
+                if (firstPath == null) {
+                    return;
+                }
+
+                const { text } = context.sourceCode ?? context.getSourceCode();
+                const newline = /\r\n|[\r\n]/.exec(text)?.[0] ?? "\n";
+                const prefix =
+                    !isEmpty(text) && !/[\r\n]$/.test(text) ? newline : "";
+                const reExports = Array.from(
+                    missingPaths,
+                    (path) => `export * from ${JSON.stringify(path)};`
+                ).join(newline);
+
+                for (const path of missingPaths) {
+                    context.report({
+                        data: { path },
+                        // Insert all missing exports in one edit at the end of the file.
+                        fix:
+                            path === firstPath
+                                ? (fixer) =>
+                                      fixer.insertTextAfterRange(
+                                          [text.length, text.length],
+                                          `${prefix}${reExports}${newline}`
+                                      )
+                                : undefined,
+                        messageId: "missing",
+                        node,
+                    });
                 }
             },
         };
@@ -106,6 +137,7 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
             description:
                 "Require wildcard re-exports for sibling source files in a TypeScript index",
         },
+        fixable: "code",
         messages: {
             missing: 'Re-export this module with export * from "{{path}}".',
         },

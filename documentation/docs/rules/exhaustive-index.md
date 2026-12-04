@@ -32,8 +32,8 @@ including their own index files. To keep private or lazy-loaded modules out of
 a barrel, use exact sibling filenames with extensions in the `except` option,
 for example `["error", { except: ["internal.ts", "lazy-panel.tsx"] }]`.
 
-Given `index.ts` and `button.tsx` in the same directory, add this line to the
-barrel.
+Run ESLint with `--fix` to append the missing wildcard re-exports. The fix
+honors `except`. For a sibling named `button.tsx`, the fix adds this line.
 
 ```ts
 export * from "./button";
