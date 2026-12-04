@@ -3,11 +3,19 @@ import sortBy from "lodash/sortBy";
 import { readdirSync } from "node:fs";
 import { basename, dirname, extname, resolve } from "node:path";
 import { RuleName } from "../enums/rule-name";
+import {
+    isExportAllDeclaration,
+    isExportNamedDeclaration,
+    isExpressionStatement,
+    isImportDeclaration,
+} from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
 
 type ExhaustiveIndexOptions = {
     except?: string[];
 };
+
+const SOURCE_EXTENSIONS = new Set([".mts", ".ts", ".tsx"]);
 
 const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
     create(context, options) {
@@ -18,8 +26,12 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
             context.getPhysicalFilename?.() ??
             context.getFilename();
         const indexName = basename(filename);
+        const indexExtension = extname(indexName);
 
-        if (!/^index\.(?:ts|tsx|mts)$/.test(indexName)) {
+        if (
+            !SOURCE_EXTENSIONS.has(indexExtension) ||
+            basename(indexName, indexExtension) !== "index"
+        ) {
             return {};
         }
 
@@ -35,12 +47,12 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
             Program(node) {
                 const isBarrel = node.body.every(
                     (statement) =>
-                        statement.type === "ImportDeclaration" ||
-                        statement.type === "ExportAllDeclaration" ||
-                        (statement.type === "ExportNamedDeclaration" &&
+                        isImportDeclaration(statement) ||
+                        isExportAllDeclaration(statement) ||
+                        (isExportNamedDeclaration(statement) &&
                             statement.declaration == null) ||
                         statement.type === "EmptyStatement" ||
-                        (statement.type === "ExpressionStatement" &&
+                        (isExpressionStatement(statement) &&
                             statement.directive != null)
                 );
 
@@ -52,7 +64,7 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
 
                 for (const statement of node.body) {
                     if (
-                        statement.type === "ExportAllDeclaration" &&
+                        isExportAllDeclaration(statement) &&
                         statement.exported == null &&
                         statement.exportKind !== "type"
                     ) {
@@ -67,9 +79,12 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
                         withFileTypes: true,
                     });
                 } catch (error) {
-                    const { code } = error as NodeJS.ErrnoException;
-
-                    if (code === "ENOENT" || code === "ENOTDIR") {
+                    if (
+                        typeof error === "object" &&
+                        error !== null &&
+                        "code" in error &&
+                        (error.code === "ENOENT" || error.code === "ENOTDIR")
+                    ) {
                         return;
                     }
 
@@ -80,17 +95,19 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
 
                 for (const entry of sortBy(entries, "name")) {
                     const { name } = entry;
+                    const extension = extname(name);
+                    const stem = basename(name, extension);
 
                     if (
                         !entry.isFile() ||
-                        !/\.(?:ts|tsx|mts)$/.test(name) ||
-                        /\.(?:d|spec|test)\.(?:ts|tsx|mts)$/.test(name) ||
+                        !SOURCE_EXTENSIONS.has(extension) ||
+                        /\.(?:d|spec|test)$/.test(stem) ||
                         excludedNames.has(name)
                     ) {
                         continue;
                     }
 
-                    const path = `./${basename(name, extname(name))}`;
+                    const path = `./${stem}`;
 
                     if (!sources.has(path)) {
                         missingPaths.add(path);

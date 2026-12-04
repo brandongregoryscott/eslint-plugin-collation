@@ -84,12 +84,27 @@ describe("exhaustive-index", () => {
                 )}\r\n// End of public exports\r\n${screenExport}\r\n`,
             },
             ...[
-                'export { Button } from "./button";',
-                'export * as buttons from "./button";',
-                'export type * from "./button";',
-                'export * from "./button.tsx";',
-                'import "./button";',
-            ].map((statement) => ({
+                {
+                    name: "requires a wildcard alongside a named re-export",
+                    statement: 'export { Button } from "./button";',
+                },
+                {
+                    name: "requires a wildcard alongside a namespace re-export",
+                    statement: 'export * as buttons from "./button";',
+                },
+                {
+                    name: "requires a wildcard alongside a type-only re-export",
+                    statement: 'export type * from "./button";',
+                },
+                {
+                    name: "requires an extensionless wildcard re-export",
+                    statement: 'export * from "./button.tsx";',
+                },
+                {
+                    name: "requires a wildcard alongside a side-effect import",
+                    statement: 'import "./button";',
+                },
+            ].map(({ name, statement }) => ({
                 code: `${statement}\nexport * from "./model";`,
                 errors: [
                     {
@@ -98,6 +113,7 @@ describe("exhaustive-index", () => {
                     },
                 ],
                 filename,
+                name,
                 options: exceptScreen,
                 output: `${statement}\nexport * from "./model";\nexport * from "./button";\n`,
             })),
