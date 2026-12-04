@@ -39,15 +39,14 @@ honors `except`. For a sibling named `button.tsx`, the fix adds this line.
 export * from "./button";
 ```
 
-Each sibling needs a plain `export * from "./name"` with its extension omitted.
-Named re-exports, namespace re-exports, `export type *`, and paths with
-extensions leave that requirement in place.
+Each sibling needs a wildcard re-export. Both `export *` and `export type *`
+count, with either an extensionless path such as `"./button"` or the exact
+sibling filename such as `"./button.tsx"`. Named and namespace re-exports
+leave that requirement in place.
 
-The rule checks filenames and barrel syntax. A file containing only named
-type exports still needs a plain wildcard, which forwards those types.
-A wildcard forwards named exports only. Add an explicit alias to expose a
-default export. Use `except` when the alias alone is the intended public API
-for that file.
+The rule checks filenames and barrel syntax. A wildcard forwards named exports
+only. Add an explicit alias to expose a default export. Use `except` when the
+alias alone is the intended public API for that file.
 
 Run ESLint without `--cache` after adding or renaming siblings so ESLint
 rechecks the barrel.

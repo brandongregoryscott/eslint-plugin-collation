@@ -67,8 +67,7 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
                 for (const statement of node.body) {
                     if (
                         isExportAllDeclaration(statement) &&
-                        statement.exported == null &&
-                        statement.exportKind !== "type"
+                        statement.exported == null
                     ) {
                         sources.add(statement.source.value);
                     }
@@ -108,10 +107,13 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
                         continue;
                     }
 
-                    const path = `./${stem}`;
+                    const extensionlessPath = `./${stem}`;
 
-                    if (!sources.has(path)) {
-                        missingPaths.add(path);
+                    if (
+                        !sources.has(extensionlessPath) &&
+                        !sources.has(`./${name}`)
+                    ) {
+                        missingPaths.add(extensionlessPath);
                     }
                 }
 
