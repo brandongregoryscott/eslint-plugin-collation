@@ -50,13 +50,13 @@ describe("exhaustive-index", () => {
     ruleTester.run(RuleName.ExhaustiveIndex, rules[RuleName.ExhaustiveIndex], {
         invalid: [
             {
-                code: screenExport,
+                code: '"use client";\n;\n' + screenExport,
                 errors: [
                     { data: { path: "./button" }, messageId: "missing" },
                     { data: { path: "./model" }, messageId: "missing" },
                 ],
                 filename,
-                name: "reports each missing sibling",
+                name: "reports each missing sibling in a barrel with a directive",
             },
             ...[
                 'export { Button } from "./button";',
@@ -102,9 +102,29 @@ describe("exhaustive-index", () => {
                 options: exceptScreen,
             },
             {
-                code: "",
-                filename: join(directory, "button.tsx"),
+                code: screenExport,
+                filename: join(directory, "foo.ts"),
                 name: "ignores files with non-index names",
+            },
+            {
+                code: screenExport + "\nfunction helper() {}",
+                filename,
+                name: "ignores an index that declares a local function",
+            },
+            {
+                code: 'export { Button } from "./button";\nexport function App() { return <main />; }',
+                filename: join(directory, "index.tsx"),
+                name: "ignores an index that exports its own component",
+            },
+            {
+                code: "export type Options = { enabled: boolean };",
+                filename,
+                name: "ignores an index that declares a local type",
+            },
+            {
+                code: screenExport + "\nstartApp();",
+                filename,
+                name: "ignores an index that runs local code",
             },
             {
                 code: "",

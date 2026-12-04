@@ -1,31 +1,36 @@
 # Exhaustive Index
 
-Enable `collation/exhaustive-index` for TypeScript barrels that should re-export
-every sibling source module. Enable it directly in your ESLint configuration.
+Enable `collation/exhaustive-index` in your TypeScript ESLint configuration.
+The rule finds barrels within the files ESLint already lints.
 
 ```js
 import collation from "eslint-plugin-collation";
+import tseslint from "typescript-eslint";
 
 export default [
     {
-        files: ["src/components/index.ts"],
+        files: ["**/*.{ts,tsx,mts}"],
+        languageOptions: { parser: tseslint.parser },
         plugins: { collation },
         rules: {
-            "collation/exhaustive-index": [
-                "error",
-                { except: ["internal.ts", "lazy-panel.tsx"] },
-            ],
+            "collation/exhaustive-index": "error",
         },
     },
 ];
 ```
 
-The rule checks `index.ts`, `index.tsx`, and `index.mts` files. It scans
-regular files in the same directory with a `.ts`, `.tsx`, or `.mts` extension
-and skips the barrel itself, declaration files, and files with a `.test` or
-`.spec` suffix before their extension. It skips subdirectories, including their
-own index files. The optional `except` array takes exact sibling filenames with
-extensions and can keep private or lazy-loaded modules out of the barrel.
+The rule treats `index.ts`, `index.tsx`, and `index.mts` as barrels when they are
+empty or contain only import and export lists, wildcard exports, directives
+such as `"use client"`, or empty statements. An index with a local declaration
+such as a function, component, or type is skipped, as is an index that runs
+top-level code.
+
+The rule scans regular files in the same directory with a `.ts`, `.tsx`, or
+`.mts` extension and skips the barrel itself, declaration files, and files
+with a `.test` or `.spec` suffix before their extension. It skips subdirectories,
+including their own index files. To keep private or lazy-loaded modules out of
+a barrel, use exact sibling filenames with extensions in the `except` option,
+for example `["error", { except: ["internal.ts", "lazy-panel.tsx"] }]`.
 
 Given `index.ts` and `button.tsx` in the same directory, add this line to the
 barrel.

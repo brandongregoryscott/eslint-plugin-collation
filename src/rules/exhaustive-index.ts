@@ -32,6 +32,21 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
 
         return {
             Program(node) {
+                const isBarrel = node.body.every(
+                    (statement) =>
+                        statement.type === "ImportDeclaration" ||
+                        statement.type === "ExportAllDeclaration" ||
+                        (statement.type === "ExportNamedDeclaration" &&
+                            statement.declaration == null) ||
+                        statement.type === "EmptyStatement" ||
+                        (statement.type === "ExpressionStatement" &&
+                            statement.directive != null)
+                );
+
+                if (!isBarrel) {
+                    return;
+                }
+
                 const sources = new Set<string>();
 
                 for (const statement of node.body) {
