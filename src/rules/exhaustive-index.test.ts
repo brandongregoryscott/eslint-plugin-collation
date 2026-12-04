@@ -192,65 +192,142 @@ describe("exhaustive-index", () => {
         ],
     });
 
-    it("converges with consistent-type-exports across repeated autofixes", () => {
-        const typesDirectory = join(directory, "types");
-        const index = join(typesDirectory, "index.ts");
-        const code = 'export type * from "./existing.ts";\n';
-        const expected = code + 'export type * from "./missing";\n';
+    it.each([
+        {
+            compilerOptions: {
+                allowImportingTsExtensions: true,
+                module: "NodeNext",
+                noEmit: true,
+            },
+            existingPath: "./existing.ts",
+            moduleType: "module",
+            name: "NodeNext ESM with source extensions",
+            suffix: ".ts",
+        },
+        {
+            compilerOptions: { module: "NodeNext" },
+            existingPath: "./existing.js",
+            moduleType: "module",
+            name: "NodeNext ESM with output extensions",
+            suffix: ".js",
+        },
+        {
+            compilerOptions: {
+                module: "NodeNext",
+                rewriteRelativeImportExtensions: true,
+            },
+            existingPath: "./existing.ts",
+            moduleType: "module",
+            name: "NodeNext ESM with rewritten extensions",
+            suffix: ".ts",
+        },
+        {
+            compilerOptions: { module: "NodeNext" },
+            existingPath: "./existing.mjs",
+            indexFilename: "index.mts",
+            moduleType: "commonjs",
+            name: "NodeNext .mts barrel and siblings in a CommonJS package",
+            siblingExtension: ".mts",
+            suffix: ".mjs",
+        },
+        {
+            compilerOptions: { jsx: "preserve", module: "NodeNext" },
+            existingPath: "./existing.jsx",
+            moduleType: "module",
+            name: "NodeNext ESM with preserved JSX",
+            siblingExtension: ".tsx",
+            suffix: ".jsx",
+        },
+        {
+            compilerOptions: { module: "NodeNext" },
+            existingPath: "./existing",
+            moduleType: "commonjs",
+            name: "NodeNext CommonJS",
+            suffix: "",
+        },
+        {
+            compilerOptions: {
+                module: "ESNext",
+                moduleResolution: "Bundler",
+            },
+            existingPath: "./existing",
+            moduleType: "module",
+            name: "bundler resolution",
+            suffix: "",
+        },
+    ])(
+        "converges with consistent-type-exports for $name",
+        ({
+            compilerOptions,
+            existingPath,
+            indexFilename = "index.ts",
+            moduleType,
+            siblingExtension = ".ts",
+            suffix,
+        }) => {
+            const typesDirectory = mkdtempSync(join(directory, "types-"));
+            const index = join(typesDirectory, indexFilename);
+            const code = `export type * from "${existingPath}";\n`;
+            const expected =
+                code + `export type * from "./missing${suffix}";\n`;
 
-        mkdirSync(typesDirectory);
-        writeFileSync(index, code);
-        writeFileSync(
-            join(typesDirectory, "existing.ts"),
-            "export interface Existing {}"
-        );
-        writeFileSync(
-            join(typesDirectory, "missing.ts"),
-            "export interface Missing {}"
-        );
-        writeFileSync(
-            join(typesDirectory, "tsconfig.json"),
-            JSON.stringify({
-                compilerOptions: {
-                    allowImportingTsExtensions: true,
-                    noEmit: true,
-                    types: [],
-                },
-            })
-        );
+            writeFileSync(
+                join(typesDirectory, "package.json"),
+                JSON.stringify({ type: moduleType })
+            );
+            writeFileSync(index, code);
+            writeFileSync(
+                join(typesDirectory, `existing${siblingExtension}`),
+                "export interface Existing {}"
+            );
+            writeFileSync(
+                join(typesDirectory, `missing${siblingExtension}`),
+                "export interface Missing {}"
+            );
+            writeFileSync(
+                join(typesDirectory, "tsconfig.json"),
+                JSON.stringify({
+                    compilerOptions: { ...compilerOptions, types: [] },
+                })
+            );
 
-        const linter = new Linter({ cwd: typesDirectory });
-        const config: FlatConfig.Config[] = [
-            {
-                files: ["**/*.ts"],
-                languageOptions: {
-                    parser: tsEslint.parser,
-                    parserOptions: {
-                        project: "./tsconfig.json",
-                        tsconfigRootDir: typesDirectory,
+            const linter = new Linter({ cwd: typesDirectory });
+            const config: FlatConfig.Config[] = [
+                {
+                    files: ["**/*.{ts,mts}"],
+                    languageOptions: {
+                        parser: tsEslint.parser,
+                        parserOptions: {
+                            project: "./tsconfig.json",
+                            tsconfigRootDir: typesDirectory,
+                        },
+                    },
+                    plugins: {
+                        "@typescript-eslint": tsEslint.plugin,
+                        collation: { rules },
+                    },
+                    rules: {
+                        "@typescript-eslint/consistent-type-exports": "error",
+                        "collation/exhaustive-index": "error",
                     },
                 },
-                plugins: {
-                    "@typescript-eslint": tsEslint.plugin,
-                    collation: { rules },
-                },
-                rules: {
-                    "@typescript-eslint/consistent-type-exports": "error",
-                    "collation/exhaustive-index": "error",
-                },
-            },
-        ];
-        const { first, second } = runAutofixTwice(linter, code, config, {
-            filename: index,
-        });
+            ];
+            const { first, second } = runAutofixTwice(linter, code, config, {
+                filename: index,
+            });
 
-        expect(first).toEqual({ fixed: true, messages: [], output: expected });
-        expect(second).toEqual({
-            fixed: false,
-            messages: [],
-            output: expected,
-        });
-    });
+            expect(first).toEqual({
+                fixed: true,
+                messages: [],
+                output: expected,
+            });
+            expect(second).toEqual({
+                fixed: false,
+                messages: [],
+                output: expected,
+            });
+        }
+    );
 
     it("leaves exhaustive-index opt-in", () => {
         expect(configs.recommended.rules).not.toHaveProperty([
