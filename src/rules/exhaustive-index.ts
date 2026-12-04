@@ -1,4 +1,5 @@
 import isEmpty from "lodash/isEmpty";
+import isError from "lodash/isError";
 import sortBy from "lodash/sortBy";
 import { readdirSync } from "node:fs";
 import { basename, dirname, extname, resolve } from "node:path";
@@ -80,8 +81,7 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
                     });
                 } catch (error) {
                     if (
-                        typeof error === "object" &&
-                        error !== null &&
+                        isError(error) &&
                         "code" in error &&
                         (error.code === "ENOENT" || error.code === "ENOTDIR")
                     ) {
