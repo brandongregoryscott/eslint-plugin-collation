@@ -1,0 +1,189 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import tsEslint from "typescript-eslint";
+import { afterAll, describe, expect, it } from "vitest";
+import { RuleName } from "../enums/rule-name";
+import { configs, rules } from "../index";
+import { RuleTester } from "../test/test-utils";
+
+describe("exhaustive-index", () => {
+    const directory = mkdtempSync(
+        join(tmpdir(), "collation-exhaustive-index-")
+    );
+    const filename = join(directory, "index.ts");
+
+    const files = {
+        "button.test.tsx": "",
+        "button.tsx": "export const Button = () => null;",
+        "env.d.mts": "",
+        "index.ts": "",
+        "legacy.js": "",
+        "model.mts": "export interface Model {}",
+        "model.spec.mts": "",
+        "screen.ts": "export default function Screen() {}",
+        "types.d.ts": "",
+    };
+
+    for (const [name, content] of Object.entries(files)) {
+        writeFileSync(join(directory, name), content);
+    }
+
+    mkdirSync(join(directory, "nested.ts"));
+    writeFileSync(
+        join(directory, "nested.ts", "index.ts"),
+        "export const nested = 1;"
+    );
+
+    afterAll(() => {
+        rmSync(directory, { force: true, recursive: true });
+    });
+
+    const publicExports = 'export * from "./button";\nexport * from "./model";';
+    const screenExport = 'export * from "./screen";';
+    const exceptScreen: [{ except: string[] }] = [{ except: ["screen.ts"] }];
+
+    const ruleTester = new RuleTester({
+        languageOptions: { parser: tsEslint.parser },
+    });
+
+    ruleTester.run(RuleName.ExhaustiveIndex, rules[RuleName.ExhaustiveIndex], {
+        invalid: [
+            {
+                code: '"use client";\n;\n' + screenExport,
+                errors: [
+                    { data: { path: "./button" }, messageId: "missing" },
+                    { data: { path: "./model" }, messageId: "missing" },
+                ],
+                filename,
+                name: "adds all missing siblings after a directive and existing export",
+                output: `"use client";\n;\n${screenExport}\n${publicExports}\n`,
+            },
+            {
+                code: "",
+                errors: [
+                    { data: { path: "./button" }, messageId: "missing" },
+                    { data: { path: "./model" }, messageId: "missing" },
+                ],
+                filename,
+                name: "fills an empty barrel while respecting exclusions",
+                options: exceptScreen,
+                output: `${publicExports}\n`,
+            },
+            {
+                code: `${publicExports.replaceAll(
+                    "\n",
+                    "\r\n"
+                )}\r\n// End of public exports`,
+                errors: [{ data: { path: "./screen" }, messageId: "missing" }],
+                filename,
+                name: "preserves comments and CRLF line endings",
+                output: `${publicExports.replaceAll(
+                    "\n",
+                    "\r\n"
+                )}\r\n// End of public exports\r\n${screenExport}\r\n`,
+            },
+            ...[
+                {
+                    name: "requires a wildcard alongside a named re-export",
+                    statement: 'export { Button } from "./button";',
+                },
+                {
+                    name: "requires a wildcard alongside a namespace re-export",
+                    statement: 'export * as buttons from "./button";',
+                },
+                {
+                    name: "requires a wildcard alongside a type-only re-export",
+                    statement: 'export type * from "./button";',
+                },
+                {
+                    name: "requires an extensionless wildcard re-export",
+                    statement: 'export * from "./button.tsx";',
+                },
+                {
+                    name: "requires a wildcard alongside a side-effect import",
+                    statement: 'import "./button";',
+                },
+            ].map(({ name, statement }) => ({
+                code: `${statement}\nexport * from "./model";`,
+                errors: [
+                    {
+                        data: { path: "./button" },
+                        messageId: "missing" as const,
+                    },
+                ],
+                filename,
+                name,
+                options: exceptScreen,
+                output: `${statement}\nexport * from "./model";\nexport * from "./button";\n`,
+            })),
+            {
+                code: `${publicExports}\nexport { default as Screen } from "./screen";`,
+                errors: [{ data: { path: "./screen" }, messageId: "missing" }],
+                filename,
+                name: "requires a wildcard even for a default-only sibling",
+                output: `${publicExports}\nexport { default as Screen } from "./screen";\n${screenExport}\n`,
+            },
+            {
+                code: publicExports,
+                errors: [{ data: { path: "./screen" }, messageId: "missing" }],
+                filename,
+                name: "matches exclusions by exact filename including the extension",
+                options: [{ except: ["screen", "./screen.ts", "*.ts"] }],
+                output: `${publicExports}\n${screenExport}\n`,
+            },
+        ],
+        valid: [
+            {
+                code: `${publicExports}\n${screenExport}`,
+                filename,
+                name: "accepts a complete index and ignores tests, declarations, other extensions and nested files",
+            },
+            {
+                code: publicExports,
+                filename,
+                name: "accepts an explicitly excluded sibling",
+                options: exceptScreen,
+            },
+            {
+                code: screenExport,
+                filename: join(directory, "foo.ts"),
+                name: "ignores files with non-index names",
+            },
+            {
+                code: screenExport + "\nfunction helper() {}",
+                filename,
+                name: "ignores an index that declares a local function",
+            },
+            {
+                code: 'export { Button } from "./button";\nexport function App() { return <main />; }',
+                filename: join(directory, "index.tsx"),
+                name: "ignores an index that exports its own component",
+            },
+            {
+                code: "export type Options = { enabled: boolean };",
+                filename,
+                name: "ignores an index that declares a local type",
+            },
+            {
+                code: screenExport + "\nstartApp();",
+                filename,
+                name: "ignores an index that runs local code",
+            },
+            {
+                code: "",
+                filename: join(directory, "absent", "index.ts"),
+                name: "ignores a virtual index with no directory to scan",
+            },
+        ],
+    });
+
+    it("leaves exhaustive-index opt-in", () => {
+        expect(configs.recommended.rules).not.toHaveProperty([
+            "collation/exhaustive-index",
+        ]);
+        expect(configs.strict.rules).not.toHaveProperty([
+            "collation/exhaustive-index",
+        ]);
+    });
+});
