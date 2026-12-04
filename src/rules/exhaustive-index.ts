@@ -5,6 +5,7 @@ import { readdirSync } from "node:fs";
 import { basename, dirname, extname, resolve } from "node:path";
 import { RuleName } from "../enums/rule-name";
 import {
+    isEmptyStatement,
     isExportAllDeclaration,
     isExportNamedDeclaration,
     isExpressionStatement,
@@ -52,7 +53,7 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
                         isExportAllDeclaration(statement) ||
                         (isExportNamedDeclaration(statement) &&
                             statement.declaration == null) ||
-                        statement.type === "EmptyStatement" ||
+                        isEmptyStatement(statement) ||
                         (isExpressionStatement(statement) &&
                             statement.directive != null)
                 );
