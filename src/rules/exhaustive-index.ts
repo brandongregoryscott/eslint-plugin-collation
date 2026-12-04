@@ -23,6 +23,8 @@ type ExhaustiveIndexOptions = {
     except?: string[];
 };
 
+type ReExportPathStyle = "extensionless" | "javascript" | "jsx" | "source";
+
 const JAVASCRIPT_EXTENSIONS: ReadonlyMap<string, string> = new Map([
     [".mts", ".mjs"],
     [".ts", ".js"],
@@ -34,16 +36,28 @@ const ES_MODULE: ModuleKind.ESNext = 99;
 
 const PRESERVE_JSX: JsxEmit.Preserve = 1;
 
+const NODE16_RESOLUTION: ModuleResolutionKind.Node16 = 3;
+
+const NODE_NEXT_RESOLUTION: ModuleResolutionKind.NodeNext = 99;
+
+const NODE16_MODULE: ModuleKind.Node16 = 100;
+
+const NODE18_MODULE: ModuleKind.Node18 = 101;
+
+const NODE20_MODULE: ModuleKind.Node20 = 102;
+
+const NODE_NEXT_MODULE: ModuleKind.NodeNext = 199;
+
 const NODE_RESOLUTIONS: ReadonlySet<ModuleResolutionKind> = new Set([
-    3, // Node16
-    99, // NodeNext
+    NODE16_RESOLUTION,
+    NODE_NEXT_RESOLUTION,
 ]);
 
 const NODE_MODULES: ReadonlySet<ModuleKind> = new Set([
-    100, // Node16
-    101, // Node18
-    102, // Node20
-    199, // NodeNext
+    NODE16_MODULE,
+    NODE18_MODULE,
+    NODE20_MODULE,
+    NODE_NEXT_MODULE,
 ]);
 
 const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
@@ -119,16 +133,10 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
                 }
 
                 const source = context.sourceCode ?? context.getSourceCode();
-                const program = source.parserServices?.program;
-                const compilerOptions = program?.getCompilerOptions();
-                const useExtensions =
-                    program != null && requiresExtension(program, filename);
-                const useSourceExtensions =
-                    compilerOptions?.rewriteRelativeImportExtensions === true ||
-                    (compilerOptions?.allowImportingTsExtensions === true &&
-                        (compilerOptions.noEmit === true ||
-                            compilerOptions.emitDeclarationOnly === true));
-                const preserveJsx = compilerOptions?.jsx === PRESERVE_JSX;
+                const pathStyle = getReExportPathStyle(
+                    source.parserServices?.program,
+                    filename
+                );
                 const missingPaths = new Set<string>();
 
                 for (const entry of sortBy(entries, "name")) {
@@ -164,16 +172,14 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
                         continue;
                     }
 
-                    let path = extensionlessPath;
+                    const paths = {
+                        extensionless: extensionlessPath,
+                        javascript: outputPath,
+                        jsx: jsxPath ?? outputPath,
+                        source: sourcePath,
+                    };
 
-                    if (useExtensions) {
-                        const emittedPath =
-                            (preserveJsx ? jsxPath : undefined) ?? outputPath;
-
-                        path = useSourceExtensions ? sourcePath : emittedPath;
-                    }
-
-                    missingPaths.add(path);
+                    missingPaths.add(paths[pathStyle]);
                 }
 
                 const [firstPath] = missingPaths;
@@ -234,17 +240,41 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
     name: RuleName.ExhaustiveIndex,
 });
 
-function requiresExtension(program: Program, filename: string): boolean {
-    const { module, moduleResolution } = program.getCompilerOptions();
+function getReExportPathStyle(
+    program: null | Program | undefined,
+    filename: string
+): ReExportPathStyle {
+    if (program?.getSourceFile(filename)?.impliedNodeFormat !== ES_MODULE) {
+        return "extensionless";
+    }
+
+    const {
+        allowImportingTsExtensions,
+        emitDeclarationOnly,
+        jsx,
+        module,
+        moduleResolution,
+        noEmit,
+        rewriteRelativeImportExtensions,
+    } = program.getCompilerOptions();
     const usesNodeResolution =
         moduleResolution == null
             ? module != null && NODE_MODULES.has(module)
             : NODE_RESOLUTIONS.has(moduleResolution);
 
-    return (
-        usesNodeResolution &&
-        program.getSourceFile(filename)?.impliedNodeFormat === ES_MODULE
-    );
+    if (!usesNodeResolution) {
+        return "extensionless";
+    }
+
+    if (
+        rewriteRelativeImportExtensions === true ||
+        (allowImportingTsExtensions === true &&
+            (noEmit === true || emitDeclarationOnly === true))
+    ) {
+        return "source";
+    }
+
+    return jsx === PRESERVE_JSX ? "jsx" : "javascript";
 }
 
 export { exhaustiveIndex };

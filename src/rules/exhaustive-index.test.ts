@@ -224,17 +224,18 @@ describe("exhaustive-index", () => {
         {
             compilerOptions: { module: "NodeNext" },
             existingPath: "./existing.mjs",
-            fileExtension: ".mts",
+            indexFilename: "index.mts",
             moduleType: "commonjs",
-            name: "NodeNext with a sibling using .mts",
+            name: "NodeNext .mts barrel and siblings in a CommonJS package",
+            siblingExtension: ".mts",
             suffix: ".mjs",
         },
         {
             compilerOptions: { jsx: "preserve", module: "NodeNext" },
             existingPath: "./existing.jsx",
-            fileExtension: ".tsx",
             moduleType: "module",
             name: "NodeNext ESM with preserved JSX",
+            siblingExtension: ".tsx",
             suffix: ".jsx",
         },
         {
@@ -259,15 +260,13 @@ describe("exhaustive-index", () => {
         ({
             compilerOptions,
             existingPath,
-            fileExtension = ".ts",
+            indexFilename = "index.ts",
             moduleType,
+            siblingExtension = ".ts",
             suffix,
         }) => {
             const typesDirectory = mkdtempSync(join(directory, "types-"));
-            const index = join(
-                typesDirectory,
-                fileExtension === ".mts" ? "index.mts" : "index.ts"
-            );
+            const index = join(typesDirectory, indexFilename);
             const code = `export type * from "${existingPath}";\n`;
             const expected =
                 code + `export type * from "./missing${suffix}";\n`;
@@ -278,11 +277,11 @@ describe("exhaustive-index", () => {
             );
             writeFileSync(index, code);
             writeFileSync(
-                join(typesDirectory, `existing${fileExtension}`),
+                join(typesDirectory, `existing${siblingExtension}`),
                 "export interface Existing {}"
             );
             writeFileSync(
-                join(typesDirectory, `missing${fileExtension}`),
+                join(typesDirectory, `missing${siblingExtension}`),
                 "export interface Missing {}"
             );
             writeFileSync(
