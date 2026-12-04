@@ -41,8 +41,16 @@ export * from "./button";
 
 Each sibling needs a wildcard re-export. Both `export *` and `export type *`
 count, with either an extensionless path such as `"./button"` or the exact
-sibling filename such as `"./button.tsx"`. Named and namespace re-exports
-leave that requirement in place.
+sibling filename such as `"./button.tsx"`. Paths with the corresponding
+JavaScript extension, such as `"./button.js"`, also count. Named and namespace
+re-exports leave that requirement in place.
+
+When the TypeScript parser provides project information, the fixer uses explicit
+extensions for barrels that TypeScript treats as Node ESM. It uses JavaScript
+extensions for emitted files and TypeScript extensions when
+`rewriteRelativeImportExtensions` is enabled or when
+`allowImportingTsExtensions` is enabled with `noEmit` or `emitDeclarationOnly`.
+Other configurations default to extensionless paths.
 
 The rule checks filenames and barrel syntax. A wildcard forwards named exports
 only. Add an explicit alias to expose a default export. Use `except` when the
