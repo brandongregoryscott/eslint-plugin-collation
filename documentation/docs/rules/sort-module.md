@@ -1,4 +1,4 @@
-# collation/sort-module
+# Sort Module
 
 Enable this experimental rule with `"collation/sort-module": "warn"`. It sorts top-level statements in JavaScript and TypeScript modules into these sections:
 
