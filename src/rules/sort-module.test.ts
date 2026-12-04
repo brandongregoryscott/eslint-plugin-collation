@@ -4,7 +4,7 @@ import { codeBlock } from "common-tags";
 import tsEslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
 import { rules } from "../index";
-import { RuleTester } from "../test/test-utils";
+import { RuleTester, runAutofixTwice } from "../test/test-utils";
 import { sortModule } from "./sort-module";
 
 const ruleTester = new RuleTester({
@@ -970,8 +970,7 @@ describe("sort-module integration", () => {
         export { post, STATUS };
     `;
 
-        const first = linter.verifyAndFix(code, config, {});
-        const second = linter.verifyAndFix(first.output, config, {});
+        const { first, second } = runAutofixTwice(linter, code, config);
 
         expect(first.messages).toEqual([]);
         expect(first.output).toBe(expected);

@@ -107,10 +107,13 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
                         continue;
                     }
 
-                    const path = `./${stem}`;
+                    const extensionlessPath = `./${stem}`;
 
-                    if (!sources.has(path) && !sources.has(`./${name}`)) {
-                        missingPaths.add(path);
+                    if (
+                        !sources.has(extensionlessPath) &&
+                        !sources.has(`./${name}`)
+                    ) {
+                        missingPaths.add(extensionlessPath);
                     }
                 }
 

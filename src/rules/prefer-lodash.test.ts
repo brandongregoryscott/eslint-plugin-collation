@@ -8,7 +8,7 @@ import sumBy from "lodash/sumBy";
 import path from "node:path";
 import tsEslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
-import { RuleTester } from "../test/test-utils";
+import { RuleTester, runAutofixTwice } from "../test/test-utils";
 import { preferLodash } from "./prefer-lodash";
 
 const ruleTester = new RuleTester({
@@ -2704,8 +2704,12 @@ describe("collection rewrite integration", () => {
             },
         ];
         const options = { filename: path.resolve(__dirname, "../../file.ts") };
-        const fixed = linter.verifyAndFix(code, config, options);
-        const repeated = linter.verifyAndFix(fixed.output, config, options);
+        const { first: fixed, second: repeated } = runAutofixTwice(
+            linter,
+            code,
+            config,
+            options
+        );
 
         const evaluate = (input: string): unknown => {
             const withoutImports = input.replace(/^import[^;]+;\n/gmu, "");

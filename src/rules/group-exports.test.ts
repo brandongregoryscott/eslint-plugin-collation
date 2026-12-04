@@ -3,7 +3,7 @@ import { Linter } from "@typescript-eslint/utils/ts-eslint";
 import { codeBlock } from "common-tags";
 import tsEslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
-import { RuleTester } from "../test/test-utils";
+import { RuleTester, runAutofixTwice } from "../test/test-utils";
 import { groupExports } from "./group-exports";
 import { sortExports } from "./sort-exports";
 
@@ -404,11 +404,10 @@ describe("grouping and sorting autofixes", () => {
         } from "mod"${attributes};
     `;
 
-            const result = linter.verifyAndFix(code, config, {});
-            const repeatedResult = linter.verifyAndFix(
-                result.output,
-                config,
-                {}
+            const { first: result, second: repeatedResult } = runAutofixTwice(
+                linter,
+                code,
+                config
             );
 
             expect(result.messages).toEqual([]);

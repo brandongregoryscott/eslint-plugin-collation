@@ -7,7 +7,7 @@ import tsEslint from "typescript-eslint";
 import { afterAll, describe, expect, it } from "vitest";
 import { RuleName } from "../enums/rule-name";
 import { configs, rules } from "../index";
-import { RuleTester } from "../test/test-utils";
+import { RuleTester, runAutofixTwice } from "../test/test-utils";
 
 describe("exhaustive-index", () => {
     const directory = mkdtempSync(
@@ -240,8 +240,7 @@ describe("exhaustive-index", () => {
                 },
             },
         ];
-        const first = linter.verifyAndFix(code, config, { filename: index });
-        const second = linter.verifyAndFix(first.output, config, {
+        const { first, second } = runAutofixTwice(linter, code, config, {
             filename: index,
         });
 
