@@ -1,3 +1,5 @@
+import type { FlatConfig } from "@typescript-eslint/utils/ts-eslint";
+import { Linter } from "@typescript-eslint/utils/ts-eslint";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -93,12 +95,12 @@ describe("exhaustive-index", () => {
                     statement: 'export * as buttons from "./button";',
                 },
                 {
-                    name: "requires a wildcard alongside a type-only re-export",
-                    statement: 'export type * from "./button";',
+                    name: "requires a wildcard alongside a type-only named re-export",
+                    statement: 'export type { Button } from "./button";',
                 },
                 {
-                    name: "requires an extensionless wildcard re-export",
-                    statement: 'export * from "./button.tsx";',
+                    name: "requires a wildcard when the explicit extension does not match the sibling",
+                    statement: 'export * from "./button.ts";',
                 },
                 {
                     name: "requires a wildcard alongside a side-effect import",
@@ -134,6 +136,18 @@ describe("exhaustive-index", () => {
             },
         ],
         valid: [
+            {
+                code: 'export * from "./button.tsx";\nexport type * from "./model.mts";',
+                filename,
+                name: "accepts wildcard paths with matching source extensions",
+                options: exceptScreen,
+            },
+            {
+                code: 'export * from "./button";\nexport type * from "./model";',
+                filename,
+                name: "accepts an extensionless type-only wildcard",
+                options: exceptScreen,
+            },
             {
                 code: `${publicExports}\n${screenExport}`,
                 filename,
@@ -176,6 +190,67 @@ describe("exhaustive-index", () => {
                 name: "ignores a virtual index with no directory to scan",
             },
         ],
+    });
+
+    it("converges with consistent-type-exports across repeated autofixes", () => {
+        const typesDirectory = join(directory, "types");
+        const index = join(typesDirectory, "index.ts");
+        const code = 'export type * from "./existing.ts";\n';
+        const expected = code + 'export type * from "./missing";\n';
+
+        mkdirSync(typesDirectory);
+        writeFileSync(index, code);
+        writeFileSync(
+            join(typesDirectory, "existing.ts"),
+            "export interface Existing {}"
+        );
+        writeFileSync(
+            join(typesDirectory, "missing.ts"),
+            "export interface Missing {}"
+        );
+        writeFileSync(
+            join(typesDirectory, "tsconfig.json"),
+            JSON.stringify({
+                compilerOptions: {
+                    allowImportingTsExtensions: true,
+                    noEmit: true,
+                    types: [],
+                },
+            })
+        );
+
+        const linter = new Linter({ cwd: typesDirectory });
+        const config: FlatConfig.Config[] = [
+            {
+                files: ["**/*.ts"],
+                languageOptions: {
+                    parser: tsEslint.parser,
+                    parserOptions: {
+                        project: "./tsconfig.json",
+                        tsconfigRootDir: typesDirectory,
+                    },
+                },
+                plugins: {
+                    "@typescript-eslint": tsEslint.plugin,
+                    collation: { rules },
+                },
+                rules: {
+                    "@typescript-eslint/consistent-type-exports": "error",
+                    "collation/exhaustive-index": "error",
+                },
+            },
+        ];
+        const first = linter.verifyAndFix(code, config, { filename: index });
+        const second = linter.verifyAndFix(first.output, config, {
+            filename: index,
+        });
+
+        expect(first).toEqual({ fixed: true, messages: [], output: expected });
+        expect(second).toEqual({
+            fixed: false,
+            messages: [],
+            output: expected,
+        });
     });
 
     it("leaves exhaustive-index opt-in", () => {
