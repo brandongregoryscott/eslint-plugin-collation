@@ -1,4 +1,5 @@
 enum RuleName {
+    ExhaustiveIndex = "exhaustive-index",
     GroupExports = "group-exports",
     NoDefaultExport = "no-default-export",
     NoDestructuredParameter = "no-destructured-parameter",
