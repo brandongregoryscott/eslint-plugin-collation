@@ -78,6 +78,12 @@ function isDecorator(
     return node?.type === "Decorator";
 }
 
+function isEmptyStatement(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.EmptyStatement {
+    return node?.type === "EmptyStatement";
+}
+
 function isExportAllDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ExportAllDeclaration {
@@ -404,6 +410,7 @@ export {
     isClassExpression,
     isConditionalExpression,
     isDecorator,
+    isEmptyStatement,
     isExportAllDeclaration,
     isExportDefaultDeclaration,
     isExportNamedDeclaration,
