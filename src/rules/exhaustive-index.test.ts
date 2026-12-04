@@ -1,5 +1,6 @@
 import type { FlatConfig } from "@typescript-eslint/utils/ts-eslint";
 import { Linter } from "@typescript-eslint/utils/ts-eslint";
+import isEmpty from "lodash/isEmpty";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,7 +34,7 @@ describe("exhaustive-index", () => {
 
     mkdirSync(join(directory, "nested.ts"));
     writeFileSync(
-        join(directory, "nested.ts", "index.ts"),
+        join(directory, "nested.ts", "value.ts"),
         "export const nested = 1;"
     );
 
@@ -192,6 +193,55 @@ describe("exhaustive-index", () => {
         ],
     });
 
+    const nestedDirectory = join(directory, "nested.ts", "barrels");
+    const nestedFilename = join(nestedDirectory, "index.ts");
+
+    for (const folder of ["constants", "private", "types"]) {
+        mkdirSync(join(nestedDirectory, folder), { recursive: true });
+        writeFileSync(join(nestedDirectory, folder, "index.ts"), "");
+    }
+
+    writeFileSync(nestedFilename, "");
+    writeFileSync(join(nestedDirectory, "constants.ts"), "");
+    mkdirSync(join(nestedDirectory, "schema"));
+    writeFileSync(join(nestedDirectory, "schema", "index.mts"), "");
+    mkdirSync(join(nestedDirectory, "utils"));
+    writeFileSync(join(nestedDirectory, "utils", "helpers.ts"), "");
+
+    ruleTester.run(
+        "exhaustive-index nested barrels",
+        rules[RuleName.ExhaustiveIndex],
+        {
+            invalid: [
+                {
+                    code: 'export * from "./constants";',
+                    errors: [
+                        {
+                            data: { path: "./constants/index" },
+                            messageId: "missing",
+                        },
+                        {
+                            data: { path: "./schema/index.mjs" },
+                            messageId: "missing",
+                        },
+                        { data: { path: "./types" }, messageId: "missing" },
+                    ],
+                    filename: nestedFilename,
+                    name: "adds child indexes and uses an explicit index path when a sibling shadows the directory",
+                    options: [{ except: ["private/index.ts"] }],
+                    output: 'export * from "./constants";\nexport * from "./constants/index";\nexport * from "./schema/index.mjs";\nexport * from "./types";\n',
+                },
+            ],
+            valid: [
+                {
+                    code: 'export * from "./constants";\nexport * from "./constants/index.ts";\nexport * from "./private/index.js";\nexport * from "./schema/index.mjs";\nexport type * from "./types";',
+                    filename: nestedFilename,
+                    name: "accepts directory imports and explicit source or output paths for child indexes",
+                },
+            ],
+        }
+    );
+
     it.each([
         {
             compilerOptions: {
@@ -267,9 +317,13 @@ describe("exhaustive-index", () => {
         }) => {
             const typesDirectory = mkdtempSync(join(directory, "types-"));
             const index = join(typesDirectory, indexFilename);
+            const nestedIndex = isEmpty(suffix)
+                ? "./types"
+                : `./types/index${suffix}`;
             const code = `export type * from "${existingPath}";\n`;
             const expected =
-                code + `export type * from "./missing${suffix}";\n`;
+                code +
+                `export type * from "./missing${suffix}";\nexport type * from "${nestedIndex}";\n`;
 
             writeFileSync(
                 join(typesDirectory, "package.json"),
@@ -283,6 +337,11 @@ describe("exhaustive-index", () => {
             writeFileSync(
                 join(typesDirectory, `missing${siblingExtension}`),
                 "export interface Missing {}"
+            );
+            mkdirSync(join(typesDirectory, "types"));
+            writeFileSync(
+                join(typesDirectory, "types", `index${siblingExtension}`),
+                "export interface Nested {}"
             );
             writeFileSync(
                 join(typesDirectory, "tsconfig.json"),
