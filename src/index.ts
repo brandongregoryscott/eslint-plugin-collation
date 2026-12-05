@@ -9,6 +9,7 @@ import { noDestructuredParameter } from "./rules/no-destructured-parameter";
 import { noDestructuredPropsParameter } from "./rules/no-destructured-props-parameter";
 import { noInlineExport } from "./rules/no-inline-export";
 import { noInlineObjectType } from "./rules/no-inline-object-type";
+import { noJsxReturningHelpers } from "./rules/no-jsx-returning-helpers";
 import { preferImport } from "./rules/prefer-import";
 import { preferLodash, PREFER_LODASH_METHODS } from "./rules/prefer-lodash";
 import { preferNativePrivateSyntax } from "./rules/prefer-native-private-syntax";
@@ -81,6 +82,7 @@ const rules = {
     [RuleName.NoDestructuredPropsParameter]: noDestructuredPropsParameter,
     [RuleName.NoInlineExport]: noInlineExport,
     [RuleName.NoInlineObjectType]: noInlineObjectType,
+    [RuleName.NoJsxReturningHelpers]: noJsxReturningHelpers,
     [RuleName.PreferImport]: preferImport,
     [RuleName.PreferLodash]: preferLodash,
     [RuleName.PreferNativePrivateSyntax]: preferNativePrivateSyntax,

@@ -1,0 +1,117 @@
+import type { TSESTree } from "@typescript-eslint/utils";
+import { AST_NODE_TYPES } from "@typescript-eslint/utils";
+import type { FunctionNode } from "../utils/ast";
+import { RuleName } from "../enums/rule-name";
+import {
+    isIdentifier,
+    isLiteral,
+    isMethodDefinition,
+    isPrivateIdentifier,
+    isProperty,
+    isTSAsExpression,
+    isTSNonNullExpression,
+    isTSSatisfiesExpression,
+    isVariableDeclarator,
+} from "../utils/node-utils";
+import { ReactComponentDetector } from "../utils/react-component-detector";
+import { createRule } from "../utils/rule-utils";
+
+const noJsxReturningHelpers = createRule({
+    create(context) {
+        const { sourceCode } = context;
+        const react = new ReactComponentDetector(sourceCode);
+
+        function check(node: FunctionNode): void {
+            let current: TSESTree.Node = node;
+
+            while (
+                isTSAsExpression(current.parent) ||
+                isTSNonNullExpression(current.parent) ||
+                isTSSatisfiesExpression(current.parent)
+            ) {
+                current = current.parent;
+            }
+
+            const { parent } = current;
+            let name: TSESTree.Node | undefined;
+
+            if (isVariableDeclarator(parent) && isIdentifier(parent.id)) {
+                name = parent.id;
+            } else if (
+                isMethodDefinition(parent) ||
+                parent?.type === AST_NODE_TYPES.PropertyDefinition ||
+                isProperty(parent)
+            ) {
+                const { key } = parent;
+
+                if (
+                    isLiteral(key) ||
+                    (!parent.computed &&
+                        (isIdentifier(key) || isPrivateIdentifier(key)))
+                ) {
+                    name = key;
+                }
+
+                if (
+                    !isProperty(parent) &&
+                    !parent.static &&
+                    (parent.type === AST_NODE_TYPES.PropertyDefinition ||
+                        parent.kind === "method") &&
+                    ((isIdentifier(key) &&
+                        !parent.computed &&
+                        key.name === "render") ||
+                        (isLiteral(key) && key.value === "render"))
+                ) {
+                    const { superClass } = parent.parent.parent;
+
+                    if (
+                        superClass != null &&
+                        react.isComponentSuperclass(superClass)
+                    ) {
+                        return;
+                    }
+                }
+            }
+
+            if (name == null && "id" in node && isIdentifier(node.id)) {
+                name = node.id;
+            }
+
+            if (
+                name == null ||
+                react.isComponent(node) ||
+                !react.returnsJSX(node)
+            ) {
+                return;
+            }
+
+            context.report({
+                data: { name: sourceCode.getText(name) },
+                messageId: "jsxReturningHelper",
+                node: name,
+            });
+        }
+
+        return {
+            ArrowFunctionExpression: check,
+            FunctionDeclaration: check,
+            FunctionExpression: check,
+        };
+    },
+    defaultOptions: [],
+    meta: {
+        docs: {
+            description:
+                "Require named helpers that return JSX to be React components.",
+        },
+        messages: {
+            jsxReturningHelper:
+                "{{name}} returns JSX. Convert it to a React component and update its call sites to render it with JSX.",
+        },
+        schema: [],
+        type: "suggestion",
+    },
+    name: RuleName.NoJsxReturningHelpers,
+});
+
+export { noJsxReturningHelpers };

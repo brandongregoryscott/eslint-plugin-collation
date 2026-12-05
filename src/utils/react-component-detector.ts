@@ -84,21 +84,7 @@ class ReactComponentDetector {
             return false;
         }
 
-        if (!isBlockStatement(node.body)) {
-            return this.#returnsJSX(node.body);
-        }
-
-        for (const child of descendants(node.body, this.#source, true)) {
-            if (
-                isReturnStatement(child) &&
-                child.argument != null &&
-                this.#returnsJSX(child.argument)
-            ) {
-                return true;
-            }
-        }
-
-        return false;
+        return this.returnsJSX(node);
     }
 
     isComponentSuperclass(node: TSESTree.Expression): boolean {
@@ -116,6 +102,28 @@ class ReactComponentDetector {
 
     isComponentWrapper(node: TSESTree.CallExpression): boolean {
         return this.#reactMember(node.callee, ["memo", "forwardRef"]);
+    }
+
+    returnsJSX(node: FunctionNode): boolean {
+        if (!("body" in node) || node.body == null) {
+            return false;
+        }
+
+        if (!isBlockStatement(node.body)) {
+            return this.#returnsJSX(node.body);
+        }
+
+        for (const child of descendants(node.body, this.#source, true)) {
+            if (
+                isReturnStatement(child) &&
+                child.argument != null &&
+                this.#returnsJSX(child.argument)
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     #reactMember(node: TSESTree.Node, names: string[]): boolean {
