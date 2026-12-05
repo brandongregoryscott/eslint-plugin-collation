@@ -15,12 +15,24 @@ ruleTester.run(
     rules[RuleName.NoDependencyReexports],
     {
         invalid: [
-            'export { Button } from "ui-library";',
-            'export * from "ui-library";',
-            'export type * from "@example/library/types";',
-            'export type { Sample as Stored } from "@example/library";',
-            'export { type Sample } from "@example/library";',
-            'export * as Library from "@example/library";',
+            codeBlock`
+                export { Button } from "ui-library";
+            `,
+            codeBlock`
+                export * from "ui-library";
+            `,
+            codeBlock`
+                export type * from "@example/library/types";
+            `,
+            codeBlock`
+                export type { Sample as Stored } from "@example/library";
+            `,
+            codeBlock`
+                export { type Sample } from "@example/library";
+            `,
+            codeBlock`
+                export * as Library from "@example/library";
+            `,
             codeBlock`
                 import type { Sample as Stored } from "@example/library";
 
@@ -46,7 +58,9 @@ ruleTester.run(
 
                 export default UI.Button;
             `,
-            'export type Sample = import("@example/library").Sample;',
+            codeBlock`
+                export type Sample = import("@example/library").Sample;
+            `,
             codeBlock`
                 import type * as Library from "@example/library";
 
@@ -60,7 +74,9 @@ ruleTester.run(
 
                 export type { Stored };
             `,
-            'export import Library = require("@example/library");',
+            codeBlock`
+                export import Library = require("@example/library");
+            `,
             codeBlock`
                 import Library = require("@example/library");
 
@@ -82,9 +98,15 @@ ruleTester.run(
 
                 Button();
             `,
-            'export type * from "./playback/index.js";',
-            'export * as Helpers from "../helpers.js";',
-            'export { Button } from "@/components";',
+            codeBlock`
+                export type * from "./playback/index.js";
+            `,
+            codeBlock`
+                export * as Helpers from "../helpers.js";
+            `,
+            codeBlock`
+                export { Button } from "@/components";
+            `,
             codeBlock`
                 import type { Sample } from "./sample.js";
 
@@ -95,7 +117,9 @@ ruleTester.run(
 
                 export default Button;
             `,
-            'export type Sample = import("./sample.js").Sample;',
+            codeBlock`
+                export type Sample = import("./sample.js").Sample;
+            `,
             codeBlock`
                 import type { Sample } from "@example/library";
 

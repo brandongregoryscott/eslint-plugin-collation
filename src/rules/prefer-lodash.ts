@@ -1,7 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { RuleFixer } from "@typescript-eslint/utils/ts-eslint";
 import type ts from "typescript";
-import { ESLintUtils } from "@typescript-eslint/utils";
+import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
 import first from "lodash/first";
 import isEmpty from "lodash/isEmpty";
 import isNumber from "lodash/isNumber";
@@ -1095,7 +1095,7 @@ const preferLodash = createRule<
 
             if (
                 isTSNonNullExpression(node) ||
-                node.type === "TSInstantiationExpression"
+                node.type === AST_NODE_TYPES.TSInstantiationExpression
             ) {
                 return hasOptionalReceiver(node.expression);
             }
@@ -1107,36 +1107,36 @@ const preferLodash = createRule<
             const { parent } = node;
 
             switch (parent?.type) {
-                case "ArrayPattern":
-                case "ChainExpression":
-                case "ObjectPattern":
-                case "RestElement":
-                case "TSAsExpression":
-                case "TSInstantiationExpression":
-                case "TSNonNullExpression":
-                case "TSSatisfiesExpression":
-                case "TSTypeAssertion":
+                case AST_NODE_TYPES.ArrayPattern:
+                case AST_NODE_TYPES.ChainExpression:
+                case AST_NODE_TYPES.ObjectPattern:
+                case AST_NODE_TYPES.RestElement:
+                case AST_NODE_TYPES.TSAsExpression:
+                case AST_NODE_TYPES.TSInstantiationExpression:
+                case AST_NODE_TYPES.TSNonNullExpression:
+                case AST_NODE_TYPES.TSSatisfiesExpression:
+                case AST_NODE_TYPES.TSTypeAssertion:
                     return indexRead(parent);
-                case "AssignmentExpression":
-                case "ForInStatement":
-                case "ForOfStatement":
+                case AST_NODE_TYPES.AssignmentExpression:
+                case AST_NODE_TYPES.ForInStatement:
+                case AST_NODE_TYPES.ForOfStatement:
                     return parent.left !== node;
-                case "AssignmentPattern":
+                case AST_NODE_TYPES.AssignmentPattern:
                     return parent.left !== node || indexRead(parent);
-                case "CallExpression":
-                case "NewExpression":
+                case AST_NODE_TYPES.CallExpression:
+                case AST_NODE_TYPES.NewExpression:
                     return parent.callee !== node;
-                case "Property":
+                case AST_NODE_TYPES.Property:
                     return (
                         parent.value !== node ||
-                        parent.parent?.type !== "ObjectPattern" ||
+                        parent.parent?.type !== AST_NODE_TYPES.ObjectPattern ||
                         indexRead(parent)
                     );
-                case "TaggedTemplateExpression":
+                case AST_NODE_TYPES.TaggedTemplateExpression:
                     return parent.tag !== node;
-                case "UnaryExpression":
+                case AST_NODE_TYPES.UnaryExpression:
                     return parent.operator !== "delete";
-                case "UpdateExpression":
+                case AST_NODE_TYPES.UpdateExpression:
                     return false;
                 default:
                     return true;
@@ -1147,7 +1147,7 @@ const preferLodash = createRule<
             if (
                 !node.computed ||
                 (!methods.has("first") && !methods.has("last")) ||
-                node.object.type === "Super" ||
+                node.object.type === AST_NODE_TYPES.Super ||
                 !supportedReceiver(node, node.object, node.optional) ||
                 !indexRead(node)
             ) {
@@ -1164,7 +1164,7 @@ const preferLodash = createRule<
 
                 if (
                     slice != null &&
-                    slice.object.type !== "Super" &&
+                    slice.object.type !== AST_NODE_TYPES.Super &&
                     isCallExpression(object)
                 ) {
                     const [start, end] = object.arguments;
@@ -1335,7 +1335,7 @@ const preferLodash = createRule<
 
             if (
                 at != null &&
-                at.object.type !== "Super" &&
+                at.object.type !== AST_NODE_TYPES.Super &&
                 (position === 0 || position === -1) &&
                 supportedReceiver(node, at.object, at.optional) &&
                 everyType(

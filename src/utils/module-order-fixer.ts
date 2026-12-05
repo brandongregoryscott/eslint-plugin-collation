@@ -1,5 +1,6 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
+import { AST_NODE_TYPES, AST_TOKEN_TYPES } from "@typescript-eslint/utils";
 import isEmpty from "lodash/isEmpty";
 import { descendants } from "./ast";
 import {
@@ -104,7 +105,7 @@ function reorderStatements(
                 .find((comment) => comment.range[1] === chunkEnd);
             const suffix = source.text.slice(end);
 
-            return trailing?.type === "Line" &&
+            return trailing?.type === AST_TOKEN_TYPES.Line &&
                 !isEmpty(suffix) &&
                 !/^[^\S\r\n\u2028\u2029]*[\r\n\u2028\u2029]/.test(suffix)
                 ? chunk + newline
@@ -155,27 +156,27 @@ function isPassiveExpression(
     const node = unwrapExpression(expression);
 
     switch (node.type) {
-        case "ArrayExpression":
+        case AST_NODE_TYPES.ArrayExpression:
             return node.elements.every(
                 (element) =>
                     element == null ||
-                    (element.type !== "SpreadElement" &&
+                    (element.type !== AST_NODE_TYPES.SpreadElement &&
                         isPassiveExpression(element, source))
             );
-        case "ArrowFunctionExpression":
-        case "FunctionExpression":
-        case "Literal":
+        case AST_NODE_TYPES.ArrowFunctionExpression:
+        case AST_NODE_TYPES.FunctionExpression:
+        case AST_NODE_TYPES.Literal:
             return true;
-        case "ClassExpression":
+        case AST_NODE_TYPES.ClassExpression:
             return isPassiveClass(node, source);
-        case "ObjectExpression":
+        case AST_NODE_TYPES.ObjectExpression:
             return node.properties.every(
                 (property) =>
-                    property.type === "Property" &&
+                    property.type === AST_NODE_TYPES.Property &&
                     !property.computed &&
                     isPassiveExpression(property.value, source)
             );
-        case "TemplateLiteral":
+        case AST_NODE_TYPES.TemplateLiteral:
             return isEmpty(node.expressions);
         default:
             return false;
@@ -184,19 +185,19 @@ function isPassiveExpression(
 
 function evaluationOf(node: TSESTree.Node, source: SourceCode): Evaluation {
     switch (node.type) {
-        case "ClassDeclaration":
+        case AST_NODE_TYPES.ClassDeclaration:
             if (node.declare) {
                 return "hoisted";
             }
 
             return isPassiveClass(node, source) ? "passive" : "eager";
 
-        case "ExportDefaultDeclaration":
+        case AST_NODE_TYPES.ExportDefaultDeclaration:
             switch (node.declaration.type) {
-                case "ClassDeclaration":
-                case "FunctionDeclaration":
-                case "TSDeclareFunction":
-                case "TSInterfaceDeclaration":
+                case AST_NODE_TYPES.ClassDeclaration:
+                case AST_NODE_TYPES.FunctionDeclaration:
+                case AST_NODE_TYPES.TSDeclareFunction:
+                case AST_NODE_TYPES.TSInterfaceDeclaration:
                     return evaluationOf(node.declaration, source);
                 default:
                     return isPassiveExpression(node.declaration, source)
@@ -204,26 +205,26 @@ function evaluationOf(node: TSESTree.Node, source: SourceCode): Evaluation {
                         : "eager";
             }
 
-        case "ExportAllDeclaration":
-        case "FunctionDeclaration":
-        case "ImportDeclaration":
-        case "TSDeclareFunction":
-        case "TSInterfaceDeclaration":
-        case "TSNamespaceExportDeclaration":
-        case "TSTypeAliasDeclaration":
+        case AST_NODE_TYPES.ExportAllDeclaration:
+        case AST_NODE_TYPES.FunctionDeclaration:
+        case AST_NODE_TYPES.ImportDeclaration:
+        case AST_NODE_TYPES.TSDeclareFunction:
+        case AST_NODE_TYPES.TSInterfaceDeclaration:
+        case AST_NODE_TYPES.TSNamespaceExportDeclaration:
+        case AST_NODE_TYPES.TSTypeAliasDeclaration:
             return "hoisted";
-        case "ExportNamedDeclaration":
+        case AST_NODE_TYPES.ExportNamedDeclaration:
             return node.declaration == null
                 ? "hoisted"
                 : evaluationOf(node.declaration, source);
-        case "ExpressionStatement":
-        case "TSExportAssignment":
+        case AST_NODE_TYPES.ExpressionStatement:
+        case AST_NODE_TYPES.TSExportAssignment:
             return "eager";
-        case "TSEnumDeclaration":
+        case AST_NODE_TYPES.TSEnumDeclaration:
             return node.declare ? "hoisted" : "eager";
-        case "TSImportEqualsDeclaration":
+        case AST_NODE_TYPES.TSImportEqualsDeclaration:
             return node.importKind === "type" ? "hoisted" : "eager";
-        case "VariableDeclaration":
+        case AST_NODE_TYPES.VariableDeclaration:
             if (node.declare) {
                 return "hoisted";
             }
@@ -235,7 +236,7 @@ function evaluationOf(node: TSESTree.Node, source: SourceCode): Evaluation {
             return (node.kind === "const" || node.kind === "let") &&
                 node.declarations.every(
                     ({ id, init }) =>
-                        id.type === "Identifier" &&
+                        id.type === AST_NODE_TYPES.Identifier &&
                         (init == null || isPassiveExpression(init, source))
                 )
                 ? "passive"
@@ -246,10 +247,10 @@ function evaluationOf(node: TSESTree.Node, source: SourceCode): Evaluation {
 }
 
 function requestsModule(node: ModuleStatement) {
-    return node.type === "ImportDeclaration"
+    return node.type === AST_NODE_TYPES.ImportDeclaration
         ? node.importKind !== "type"
-        : (node.type === "ExportAllDeclaration" ||
-              (node.type === "ExportNamedDeclaration" &&
+        : (node.type === AST_NODE_TYPES.ExportAllDeclaration ||
+              (node.type === AST_NODE_TYPES.ExportNamedDeclaration &&
                   node.source != null)) &&
               node.exportKind !== "type";
 }
@@ -346,22 +347,22 @@ function canContinueStatement(
     if (
         next == null ||
         (!/^[([+`/.-]/.test(next.value) &&
-            next.type !== "Template" &&
+            next.type !== AST_TOKEN_TYPES.Template &&
             !["as", "satisfies"].includes(next.value))
     ) {
         return false;
     }
 
     const declaration =
-        node.type === "ExportNamedDeclaration" ||
-        node.type === "ExportDefaultDeclaration"
+        node.type === AST_NODE_TYPES.ExportNamedDeclaration ||
+        node.type === AST_NODE_TYPES.ExportDefaultDeclaration
             ? node.declaration
             : node;
 
     return (
         source.getLastToken(node)?.value !== ";" &&
-        declaration?.type !== "ClassDeclaration" &&
-        declaration?.type !== "FunctionDeclaration"
+        declaration?.type !== AST_NODE_TYPES.ClassDeclaration &&
+        declaration?.type !== AST_NODE_TYPES.FunctionDeclaration
     );
 }
 

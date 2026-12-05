@@ -1,5 +1,6 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
+import { AST_TOKEN_TYPES } from "@typescript-eslint/utils";
 import isEmpty from "lodash/isEmpty";
 
 type CommentedNode = {
@@ -50,7 +51,10 @@ function groupNodesWithComments(
                 .slice(nodes[previous].range[1], commentStart)
                 .includes(",");
 
-        if (afterPrevious && (comment.type === "Line" || !commaBefore)) {
+        if (
+            afterPrevious &&
+            (comment.type === AST_TOKEN_TYPES.Line || !commaBefore)
+        ) {
             items[previous].trailing.push(comment);
         } else if (next !== -1) {
             items[next].leading.push(comment);
@@ -72,7 +76,7 @@ function stringifyComments(
         .map(
             (comment) =>
                 source.getText(comment) +
-                (comment.type === "Line" ? newline : " ")
+                (comment.type === AST_TOKEN_TYPES.Line ? newline : " ")
         )
         .join("");
 }
@@ -89,7 +93,7 @@ function stringifyCommentedNodes(
 
     multiline ||= items.some((item) =>
         [...item.leading, ...item.trailing].some(
-            (comment) => comment.type === "Line"
+            (comment) => comment.type === AST_TOKEN_TYPES.Line
         )
     );
 
@@ -117,11 +121,11 @@ function stringifyCommentedNodes(
         }
 
         const blocks = item.trailing
-            .filter((comment) => comment.type !== "Line")
+            .filter((comment) => comment.type !== AST_TOKEN_TYPES.Line)
             .map(commentText);
 
         const tails = item.trailing
-            .filter((comment) => comment.type === "Line")
+            .filter((comment) => comment.type === AST_TOKEN_TYPES.Line)
             .map(commentText);
 
         lines.push(

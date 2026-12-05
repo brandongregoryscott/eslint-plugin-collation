@@ -5,6 +5,9 @@ import isString from "lodash/isString";
 import { RuleName } from "../enums/rule-name";
 import { createRule } from "../utils/rule-utils";
 
+// Matches ".", "..", and paths like "./card", "../types", and "@/components".
+const LOCAL_MODULE_SPECIFIER_PATTERN = /^(?:\.{1,2}(?:\/|$)|@\/)/u;
+
 const noDependencyReexports = createRule({
     create(context) {
         const { sourceCode } = context;
@@ -120,7 +123,7 @@ const noDependencyReexports = createRule({
 });
 
 function isDependency(value: unknown): boolean {
-    return isString(value) && !/^(?:\.{1,2}(?:\/|$)|@\/)/u.test(value);
+    return isString(value) && !LOCAL_MODULE_SPECIFIER_PATTERN.test(value);
 }
 
 export { noDependencyReexports };

@@ -1,5 +1,6 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
+import { AST_NODE_TYPES } from "@typescript-eslint/utils";
 import isArray from "lodash/isArray";
 import last from "lodash/last";
 import {
@@ -62,9 +63,9 @@ function* descendants(
             if (
                 skipFunctions &&
                 [
-                    "FunctionDeclaration",
-                    "FunctionExpression",
-                    "ArrowFunctionExpression",
+                    AST_NODE_TYPES.FunctionDeclaration,
+                    AST_NODE_TYPES.FunctionExpression,
+                    AST_NODE_TYPES.ArrowFunctionExpression,
                 ].includes(next.type)
             ) {
                 continue;

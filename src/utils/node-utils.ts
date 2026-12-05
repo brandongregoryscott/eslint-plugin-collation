@@ -1,399 +1,400 @@
 import type { TSESTree } from "@typescript-eslint/utils";
+import { AST_NODE_TYPES } from "@typescript-eslint/utils";
 
 function isArrayExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ArrayExpression {
-    return node?.type === "ArrayExpression";
+    return node?.type === AST_NODE_TYPES.ArrayExpression;
 }
 
 function isArrayPattern(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ArrayPattern {
-    return node?.type === "ArrayPattern";
+    return node?.type === AST_NODE_TYPES.ArrayPattern;
 }
 
 function isArrowFunctionExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ArrowFunctionExpression {
-    return node?.type === "ArrowFunctionExpression";
+    return node?.type === AST_NODE_TYPES.ArrowFunctionExpression;
 }
 
 function isAssignmentExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.AssignmentExpression {
-    return node?.type === "AssignmentExpression";
+    return node?.type === AST_NODE_TYPES.AssignmentExpression;
 }
 
 function isAssignmentPattern(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.AssignmentPattern {
-    return node?.type === "AssignmentPattern";
+    return node?.type === AST_NODE_TYPES.AssignmentPattern;
 }
 
 function isBinaryExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.BinaryExpression {
-    return node?.type === "BinaryExpression";
+    return node?.type === AST_NODE_TYPES.BinaryExpression;
 }
 
 function isBlockStatement(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.BlockStatement {
-    return node?.type === "BlockStatement";
+    return node?.type === AST_NODE_TYPES.BlockStatement;
 }
 
 function isCallExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.CallExpression {
-    return node?.type === "CallExpression";
+    return node?.type === AST_NODE_TYPES.CallExpression;
 }
 
 function isChainExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ChainExpression {
-    return node?.type === "ChainExpression";
+    return node?.type === AST_NODE_TYPES.ChainExpression;
 }
 
 function isClassDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ClassDeclaration {
-    return node?.type === "ClassDeclaration";
+    return node?.type === AST_NODE_TYPES.ClassDeclaration;
 }
 
 function isClassExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ClassExpression {
-    return node?.type === "ClassExpression";
+    return node?.type === AST_NODE_TYPES.ClassExpression;
 }
 
 function isConditionalExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ConditionalExpression {
-    return node?.type === "ConditionalExpression";
+    return node?.type === AST_NODE_TYPES.ConditionalExpression;
 }
 
 function isDecorator(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.Decorator {
-    return node?.type === "Decorator";
+    return node?.type === AST_NODE_TYPES.Decorator;
 }
 
 function isEmptyStatement(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.EmptyStatement {
-    return node?.type === "EmptyStatement";
+    return node?.type === AST_NODE_TYPES.EmptyStatement;
 }
 
 function isExportAllDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ExportAllDeclaration {
-    return node?.type === "ExportAllDeclaration";
+    return node?.type === AST_NODE_TYPES.ExportAllDeclaration;
 }
 
 function isExportDefaultDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ExportDefaultDeclaration {
-    return node?.type === "ExportDefaultDeclaration";
+    return node?.type === AST_NODE_TYPES.ExportDefaultDeclaration;
 }
 
 function isExportNamedDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ExportNamedDeclaration {
-    return node?.type === "ExportNamedDeclaration";
+    return node?.type === AST_NODE_TYPES.ExportNamedDeclaration;
 }
 
 function isExpressionStatement(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ExpressionStatement {
-    return node?.type === "ExpressionStatement";
+    return node?.type === AST_NODE_TYPES.ExpressionStatement;
 }
 
 function isFunctionDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.FunctionDeclaration {
-    return node?.type === "FunctionDeclaration";
+    return node?.type === AST_NODE_TYPES.FunctionDeclaration;
 }
 
 function isFunctionExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.FunctionExpression {
-    return node?.type === "FunctionExpression";
+    return node?.type === AST_NODE_TYPES.FunctionExpression;
 }
 
 function isIdentifier(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.Identifier {
-    return node?.type === "Identifier";
+    return node?.type === AST_NODE_TYPES.Identifier;
 }
 
 function isImportDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ImportDeclaration {
-    return node?.type === "ImportDeclaration";
+    return node?.type === AST_NODE_TYPES.ImportDeclaration;
 }
 
 function isImportDefaultSpecifier(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ImportDefaultSpecifier {
-    return node?.type === "ImportDefaultSpecifier";
+    return node?.type === AST_NODE_TYPES.ImportDefaultSpecifier;
 }
 
 function isImportNamespaceSpecifier(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ImportNamespaceSpecifier {
-    return node?.type === "ImportNamespaceSpecifier";
+    return node?.type === AST_NODE_TYPES.ImportNamespaceSpecifier;
 }
 
 function isImportSpecifier(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ImportSpecifier {
-    return node?.type === "ImportSpecifier";
+    return node?.type === AST_NODE_TYPES.ImportSpecifier;
 }
 
 function isJSXClosingElement(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.JSXClosingElement {
-    return node?.type === "JSXClosingElement";
+    return node?.type === AST_NODE_TYPES.JSXClosingElement;
 }
 
 function isJSXElement(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.JSXElement {
-    return node?.type === "JSXElement";
+    return node?.type === AST_NODE_TYPES.JSXElement;
 }
 
 function isJSXFragment(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.JSXFragment {
-    return node?.type === "JSXFragment";
+    return node?.type === AST_NODE_TYPES.JSXFragment;
 }
 
 function isLiteral(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.Literal {
-    return node?.type === "Literal";
+    return node?.type === AST_NODE_TYPES.Literal;
 }
 
 function isLogicalExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.LogicalExpression {
-    return node?.type === "LogicalExpression";
+    return node?.type === AST_NODE_TYPES.LogicalExpression;
 }
 
 function isMemberExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.MemberExpression {
-    return node?.type === "MemberExpression";
+    return node?.type === AST_NODE_TYPES.MemberExpression;
 }
 
 function isMethodDefinition(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.MethodDefinition {
-    return node?.type === "MethodDefinition";
+    return node?.type === AST_NODE_TYPES.MethodDefinition;
 }
 
 function isNewExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.NewExpression {
-    return node?.type === "NewExpression";
+    return node?.type === AST_NODE_TYPES.NewExpression;
 }
 
 function isObjectExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ObjectExpression {
-    return node?.type === "ObjectExpression";
+    return node?.type === AST_NODE_TYPES.ObjectExpression;
 }
 
 function isObjectPattern(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ObjectPattern {
-    return node?.type === "ObjectPattern";
+    return node?.type === AST_NODE_TYPES.ObjectPattern;
 }
 
 function isPrivateIdentifier(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.PrivateIdentifier {
-    return node?.type === "PrivateIdentifier";
+    return node?.type === AST_NODE_TYPES.PrivateIdentifier;
 }
 
 function isProgram(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.Program {
-    return node?.type === "Program";
+    return node?.type === AST_NODE_TYPES.Program;
 }
 
 function isProperty(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.Property {
-    return node?.type === "Property";
+    return node?.type === AST_NODE_TYPES.Property;
 }
 
 function isRestElement(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.RestElement {
-    return node?.type === "RestElement";
+    return node?.type === AST_NODE_TYPES.RestElement;
 }
 
 function isReturnStatement(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ReturnStatement {
-    return node?.type === "ReturnStatement";
+    return node?.type === AST_NODE_TYPES.ReturnStatement;
 }
 
 function isSequenceExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.SequenceExpression {
-    return node?.type === "SequenceExpression";
+    return node?.type === AST_NODE_TYPES.SequenceExpression;
 }
 
 function isSpreadElement(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.SpreadElement {
-    return node?.type === "SpreadElement";
+    return node?.type === AST_NODE_TYPES.SpreadElement;
 }
 
 function isStaticBlock(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.StaticBlock {
-    return node?.type === "StaticBlock";
+    return node?.type === AST_NODE_TYPES.StaticBlock;
 }
 
 function isThisExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ThisExpression {
-    return node?.type === "ThisExpression";
+    return node?.type === AST_NODE_TYPES.ThisExpression;
 }
 
 function isTSAbstractMethodDefinition(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSAbstractMethodDefinition {
-    return node?.type === "TSAbstractMethodDefinition";
+    return node?.type === AST_NODE_TYPES.TSAbstractMethodDefinition;
 }
 
 function isTSAsExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSAsExpression {
-    return node?.type === "TSAsExpression";
+    return node?.type === AST_NODE_TYPES.TSAsExpression;
 }
 
 function isTSDeclareFunction(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSDeclareFunction {
-    return node?.type === "TSDeclareFunction";
+    return node?.type === AST_NODE_TYPES.TSDeclareFunction;
 }
 
 function isTSEnumDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSEnumDeclaration {
-    return node?.type === "TSEnumDeclaration";
+    return node?.type === AST_NODE_TYPES.TSEnumDeclaration;
 }
 
 function isTSExportAssignment(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSExportAssignment {
-    return node?.type === "TSExportAssignment";
+    return node?.type === AST_NODE_TYPES.TSExportAssignment;
 }
 
 function isTSImportEqualsDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSImportEqualsDeclaration {
-    return node?.type === "TSImportEqualsDeclaration";
+    return node?.type === AST_NODE_TYPES.TSImportEqualsDeclaration;
 }
 
 function isTSInterfaceDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSInterfaceDeclaration {
-    return node?.type === "TSInterfaceDeclaration";
+    return node?.type === AST_NODE_TYPES.TSInterfaceDeclaration;
 }
 
 function isTSMethodSignature(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSMethodSignature {
-    return node?.type === "TSMethodSignature";
+    return node?.type === AST_NODE_TYPES.TSMethodSignature;
 }
 
 function isTSModuleBlock(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSModuleBlock {
-    return node?.type === "TSModuleBlock";
+    return node?.type === AST_NODE_TYPES.TSModuleBlock;
 }
 
 function isTSNamespaceExportDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSNamespaceExportDeclaration {
-    return node?.type === "TSNamespaceExportDeclaration";
+    return node?.type === AST_NODE_TYPES.TSNamespaceExportDeclaration;
 }
 
 function isTSNonNullExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSNonNullExpression {
-    return node?.type === "TSNonNullExpression";
+    return node?.type === AST_NODE_TYPES.TSNonNullExpression;
 }
 
 function isTSParameterProperty(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSParameterProperty {
-    return node?.type === "TSParameterProperty";
+    return node?.type === AST_NODE_TYPES.TSParameterProperty;
 }
 
 function isTSQualifiedName(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSQualifiedName {
-    return node?.type === "TSQualifiedName";
+    return node?.type === AST_NODE_TYPES.TSQualifiedName;
 }
 
 function isTSSatisfiesExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSSatisfiesExpression {
-    return node?.type === "TSSatisfiesExpression";
+    return node?.type === AST_NODE_TYPES.TSSatisfiesExpression;
 }
 
 function isTSThisType(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSThisType {
-    return node?.type === "TSThisType";
+    return node?.type === AST_NODE_TYPES.TSThisType;
 }
 
 function isTSTypeAliasDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSTypeAliasDeclaration {
-    return node?.type === "TSTypeAliasDeclaration";
+    return node?.type === AST_NODE_TYPES.TSTypeAliasDeclaration;
 }
 
 function isTSTypeAssertion(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSTypeAssertion {
-    return node?.type === "TSTypeAssertion";
+    return node?.type === AST_NODE_TYPES.TSTypeAssertion;
 }
 
 function isTSTypeLiteral(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSTypeLiteral {
-    return node?.type === "TSTypeLiteral";
+    return node?.type === AST_NODE_TYPES.TSTypeLiteral;
 }
 
 function isTSTypeReference(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSTypeReference {
-    return node?.type === "TSTypeReference";
+    return node?.type === AST_NODE_TYPES.TSTypeReference;
 }
 
 function isUnaryExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.UnaryExpression {
-    return node?.type === "UnaryExpression";
+    return node?.type === AST_NODE_TYPES.UnaryExpression;
 }
 
 function isVariableDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.VariableDeclaration {
-    return node?.type === "VariableDeclaration";
+    return node?.type === AST_NODE_TYPES.VariableDeclaration;
 }
 
 function isVariableDeclarator(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.VariableDeclarator {
-    return node?.type === "VariableDeclarator";
+    return node?.type === AST_NODE_TYPES.VariableDeclarator;
 }
 
 export {
