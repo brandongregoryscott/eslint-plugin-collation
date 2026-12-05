@@ -1,19 +1,25 @@
 # Exhaustive Index
 
-Requires TypeScript barrels such as `index.ts` to have a wildcard re-export for each sibling source file. Test files and declaration files are skipped.
+Requires wildcard re-exports for sibling source files and indexes in immediate subdirectories of a TypeScript barrel. Test files and declaration files are skipped.
 
-The fix for a sibling named `button.tsx` adds a wildcard export.
+For `button.tsx` and `types/index.ts`, the fix adds wildcard exports.
 
 ```ts
 export * from "./button";
+export * from "./types";
 ```
 
-Use the `except` option to skip exact filenames, including their extensions.
+In Node ESM projects that use emitted extensions, the child export uses `"./types/index.js"`.
+
+Use the `except` option to skip exact paths relative to the barrel, including their extensions.
 
 ```json
 {
-    "collation/exhaustive-index": ["error", { "except": ["internal.ts"] }]
+    "collation/exhaustive-index": [
+        "error",
+        { "except": ["internal.ts", "private/index.ts"] }
+    ]
 }
 ```
 
-Both `export *` and `export type *` count. Run ESLint without `--cache` after adding or renaming siblings so it rechecks the barrel.
+Both `export *` and `export type *` count. Run ESLint without `--cache` after adding or renaming files so it rechecks the barrel.

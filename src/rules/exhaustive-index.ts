@@ -8,7 +8,7 @@ import isEmpty from "lodash/isEmpty";
 import isError from "lodash/isError";
 import sortBy from "lodash/sortBy";
 import { readdirSync } from "node:fs";
-import { basename, dirname, extname, resolve } from "node:path";
+import { basename, dirname, extname, join, posix, resolve } from "node:path";
 import { RuleName } from "../enums/rule-name";
 import {
     isEmptyStatement,
@@ -30,6 +30,16 @@ const JAVASCRIPT_EXTENSIONS: ReadonlyMap<string, string> = new Map([
     [".ts", ".js"],
     [".tsx", ".js"],
 ]);
+
+const DIRECTORY_SHADOWING_EXTENSIONS = [
+    ".ts",
+    ".tsx",
+    ".d.ts",
+    ".js",
+    ".jsx",
+    ".json",
+    ".node",
+];
 
 // TypeScript enum values, checked against its types to avoid a runtime import.
 const ES_MODULE: ModuleKind.ESNext = 99;
@@ -69,12 +79,8 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
             context.getPhysicalFilename?.() ??
             context.getFilename();
         const indexName = basename(filename);
-        const indexExtension = extname(indexName);
 
-        if (
-            !JAVASCRIPT_EXTENSIONS.has(indexExtension) ||
-            basename(indexName, indexExtension) !== "index"
-        ) {
+        if (!isIndexName(indexName)) {
             return {};
         }
 
@@ -114,66 +120,86 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
                     }
                 }
 
-                let entries;
-
-                try {
-                    entries = readdirSync(directory, {
-                        withFileTypes: true,
-                    });
-                } catch (error) {
-                    if (
-                        isError(error) &&
-                        "code" in error &&
-                        (error.code === "ENOENT" || error.code === "ENOTDIR")
-                    ) {
-                        return;
-                    }
-
-                    throw error;
-                }
-
+                const entries = readDirectory(directory);
                 const source = context.sourceCode ?? context.getSourceCode();
                 const pathStyle = getReExportPathStyle(
                     source.parserServices?.program,
                     filename
                 );
                 const missingPaths = new Set<string>();
+                const fileNames = new Set(
+                    entries
+                        .filter((entry) => !entry.isDirectory())
+                        .map(({ name }) => name)
+                );
+                const sourceNames = sortBy(entries, "name").flatMap((entry) => {
+                    if (entry.isFile()) {
+                        return [entry.name];
+                    }
 
-                for (const entry of sortBy(entries, "name")) {
-                    const { name } = entry;
+                    if (!entry.isDirectory()) {
+                        return [];
+                    }
+
+                    const childIndexes = readDirectory(
+                        join(directory, entry.name)
+                    ).filter(
+                        (child) => child.isFile() && isIndexName(child.name)
+                    );
+
+                    return sortBy(childIndexes, "name").map(
+                        (child) => `${entry.name}/${child.name}`
+                    );
+                });
+
+                for (const name of sourceNames) {
                     const extension = extname(name);
-                    const stem = basename(name, extension);
                     const outputExtension =
                         JAVASCRIPT_EXTENSIONS.get(extension);
 
-                    if (
-                        !entry.isFile() ||
-                        outputExtension == null ||
-                        /\.(?:d|spec|test)$/.test(stem) ||
-                        excludedNames.has(name)
-                    ) {
+                    if (outputExtension == null || excludedNames.has(name)) {
                         continue;
                     }
 
-                    const extensionlessPath = `./${stem}`;
+                    const stem = name.slice(0, -extension.length);
+
+                    if (/\.(?:d|spec|test)$/.test(stem)) {
+                        continue;
+                    }
+
+                    const isNested = name.includes("/");
+                    const stemPath = `./${stem}`;
+                    const extensionlessPath =
+                        isNested && extension === ".mts" ? undefined : stemPath;
                     const sourcePath = `./${name}`;
-                    const outputPath = extensionlessPath + outputExtension;
+                    const outputPath = stemPath + outputExtension;
                     const jsxPath =
-                        extension === ".tsx"
-                            ? `${extensionlessPath}.jsx`
+                        extension === ".tsx" ? `${stemPath}.jsx` : undefined;
+                    const folder = posix.dirname(name);
+                    const directoryPath =
+                        isNested &&
+                        extensionlessPath != null &&
+                        pathStyle === "extensionless" &&
+                        !DIRECTORY_SHADOWING_EXTENSIONS.some((suffix) =>
+                            fileNames.has(folder + suffix)
+                        )
+                            ? `./${folder}`
                             : undefined;
 
                     if (
-                        sources.has(extensionlessPath) ||
+                        (extensionlessPath != null &&
+                            sources.has(extensionlessPath)) ||
                         sources.has(sourcePath) ||
                         sources.has(outputPath) ||
-                        (jsxPath != null && sources.has(jsxPath))
+                        (jsxPath != null && sources.has(jsxPath)) ||
+                        (directoryPath != null && sources.has(directoryPath))
                     ) {
                         continue;
                     }
 
                     const paths = {
-                        extensionless: extensionlessPath,
+                        extensionless:
+                            directoryPath ?? extensionlessPath ?? outputPath,
                         javascript: outputPath,
                         jsx: jsxPath ?? outputPath,
                         source: sourcePath,
@@ -220,7 +246,7 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
     meta: {
         docs: {
             description:
-                "Require wildcard re-exports for sibling source files in a TypeScript index",
+                "Require wildcard re-exports for sibling source files and child indexes in a TypeScript index",
         },
         fixable: "code",
         messages: {
@@ -239,6 +265,31 @@ const exhaustiveIndex = createRule<[ExhaustiveIndexOptions], "missing">({
     },
     name: RuleName.ExhaustiveIndex,
 });
+
+function isIndexName(name: string): boolean {
+    const extension = extname(name);
+
+    return (
+        JAVASCRIPT_EXTENSIONS.has(extension) &&
+        basename(name, extension) === "index"
+    );
+}
+
+function readDirectory(directory: string) {
+    try {
+        return readdirSync(directory, { withFileTypes: true });
+    } catch (error) {
+        if (
+            isError(error) &&
+            "code" in error &&
+            (error.code === "ENOENT" || error.code === "ENOTDIR")
+        ) {
+            return [];
+        }
+
+        throw error;
+    }
+}
 
 function getReExportPathStyle(
     program: null | Program | undefined,
