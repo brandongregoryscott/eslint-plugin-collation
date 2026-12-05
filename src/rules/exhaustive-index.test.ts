@@ -1,5 +1,6 @@
 import type { FlatConfig } from "@typescript-eslint/utils/ts-eslint";
 import { Linter } from "@typescript-eslint/utils/ts-eslint";
+import { codeBlock } from "common-tags";
 import isEmpty from "lodash/isEmpty";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -229,7 +230,13 @@ describe("exhaustive-index", () => {
                     filename: nestedFilename,
                     name: "adds child indexes and uses an explicit index path when a sibling shadows the directory",
                     options: [{ except: ["private/index.ts"] }],
-                    output: 'export * from "./constants";\nexport * from "./constants/index";\nexport * from "./schema/index.mjs";\nexport * from "./types";\n',
+                    output:
+                        codeBlock`
+                            export * from "./constants";
+                            export * from "./constants/index";
+                            export * from "./schema/index.mjs";
+                            export * from "./types";
+                        ` + "\n",
                 },
             ],
             valid: [
