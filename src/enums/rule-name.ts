@@ -10,6 +10,7 @@ enum RuleName {
     PreferImport = "prefer-import",
     PreferLodash = "prefer-lodash",
     PreferNativePrivateSyntax = "prefer-native-private-syntax",
+    SingleComponentPerModule = "single-component-per-module",
     SortDependencyList = "sort-dependency-list",
     SortExports = "sort-exports",
     SortModule = "sort-module",

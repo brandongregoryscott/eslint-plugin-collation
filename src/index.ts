@@ -12,6 +12,7 @@ import { noInlineObjectType } from "./rules/no-inline-object-type";
 import { preferImport } from "./rules/prefer-import";
 import { preferLodash, PREFER_LODASH_METHODS } from "./rules/prefer-lodash";
 import { preferNativePrivateSyntax } from "./rules/prefer-native-private-syntax";
+import { singleComponentPerModule } from "./rules/single-component-per-module";
 import { sortDependencyList } from "./rules/sort-dependency-list";
 import { sortExports } from "./rules/sort-exports";
 import { sortModule } from "./rules/sort-module";
@@ -84,6 +85,7 @@ const rules = {
     [RuleName.PreferImport]: preferImport,
     [RuleName.PreferLodash]: preferLodash,
     [RuleName.PreferNativePrivateSyntax]: preferNativePrivateSyntax,
+    [RuleName.SingleComponentPerModule]: singleComponentPerModule,
     [RuleName.SortDependencyList]: sortDependencyList,
     [RuleName.SortExports]: sortExports,
     [RuleName.SortModule]: sortModule,
