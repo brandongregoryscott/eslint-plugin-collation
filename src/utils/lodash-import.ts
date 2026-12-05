@@ -4,6 +4,7 @@ import type {
     RuleFixer,
     SourceCode,
 } from "@typescript-eslint/utils/ts-eslint";
+import { AST_TOKEN_TYPES } from "@typescript-eslint/utils";
 import isString from "lodash/isString";
 import last from "lodash/last";
 import { freshName } from "./ast";
@@ -29,7 +30,7 @@ function lodashImports(source: SourceCode, module: string) {
     const names = new Set(
         source
             .getTokens(source.ast)
-            .filter((token) => token.type === "Identifier")
+            .filter((token) => token.type === AST_TOKEN_TYPES.Identifier)
             .map((token) => token.value)
     );
     const generated = new Map<string, LodashReference>();

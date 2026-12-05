@@ -4,8 +4,11 @@ import isArray from "lodash/isArray";
 import last from "lodash/last";
 import {
     isArrayPattern,
+    isArrowFunctionExpression,
     isAssignmentPattern,
     isBlockStatement,
+    isFunctionDeclaration,
+    isFunctionExpression,
     isIdentifier,
     isMethodDefinition,
     isObjectPattern,
@@ -61,11 +64,9 @@ function* descendants(
 
             if (
                 skipFunctions &&
-                [
-                    "FunctionDeclaration",
-                    "FunctionExpression",
-                    "ArrowFunctionExpression",
-                ].includes(next.type)
+                (isFunctionDeclaration(next) ||
+                    isFunctionExpression(next) ||
+                    isArrowFunctionExpression(next))
             ) {
                 continue;
             }
