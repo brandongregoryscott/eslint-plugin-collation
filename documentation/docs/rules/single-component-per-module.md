@@ -1,8 +1,8 @@
-# One React Component per File
+# Single Component per Module
 
 ## Name
 
-`one-react-component-per-file`
+`single-component-per-module`
 
 ## Description
 
@@ -10,7 +10,7 @@ Keeping each React component in its own module makes it easier to find and maint
 
 The rule reports every component definition after the first in source order, including nested definitions. It recognizes JSX-returning components, components typed as React function components, React class components, and definitions wrapped in React's `memo` or `forwardRef`. Ordinary helpers can stay with the component. Wrapping or exporting an existing component by reference counts as the same definition.
 
-Enable the rule by adding `"collation/one-react-component-per-file": "warn"` to your ESLint rules.
+Enable the rule by adding `"collation/single-component-per-module": "warn"` to your ESLint rules.
 
 ## Example
 

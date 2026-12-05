@@ -4,7 +4,7 @@ import { RuleName } from "../enums/rule-name";
 import { ReactComponentDetector } from "../utils/react-component-detector";
 import { createRule } from "../utils/rule-utils";
 
-const oneReactComponentPerFile = createRule({
+const singleComponentPerModule = createRule({
     create(context) {
         const detector = new ReactComponentDetector(context.sourceCode);
         let hasComponent = false;
@@ -44,15 +44,15 @@ const oneReactComponentPerFile = createRule({
     },
     defaultOptions: [],
     meta: {
-        docs: { description: "Keep one React component per file." },
+        docs: { description: "Keep one React component per module." },
         messages: {
             extractComponent:
-                "Extract this React component into its own module. Keep one React component per file.",
+                "Extract this React component into its own module. Keep one React component per module.",
         },
         schema: [],
         type: "suggestion",
     },
-    name: RuleName.OneReactComponentPerFile,
+    name: RuleName.SingleComponentPerModule,
 });
 
-export { oneReactComponentPerFile };
+export { singleComponentPerModule };

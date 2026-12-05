@@ -1,7 +1,7 @@
 import { codeBlock } from "common-tags";
 import tsEslint from "typescript-eslint";
 import { RuleTester } from "../test/test-utils";
-import { oneReactComponentPerFile } from "./one-react-component-per-file";
+import { singleComponentPerModule } from "./single-component-per-module";
 
 const ruleTester = new RuleTester({
     languageOptions: {
@@ -15,7 +15,7 @@ const EXTRA_COMPONENT = {
     suggestions: null,
 } as const;
 
-ruleTester.run("one-react-component-per-file", oneReactComponentPerFile, {
+ruleTester.run("single-component-per-module", singleComponentPerModule, {
     invalid: [
         {
             code: codeBlock`
