@@ -8,8 +8,6 @@
 
 Enforces extracting inline object types from function parameters and return types into named type aliases.
 
-This rule helps improve code readability by extracting inline object types into named type aliases, making the function signatures cleaner and the types reusable.
-
 ## Options
 
 ### `parameterTypeNamePattern`
@@ -83,8 +81,6 @@ function foo(options: FooOptions) {}
 
 ### Destructured parameters
 
-Inline object types are also extracted from destructured parameters, including parameters with default values:
-
 ```tsx
 function Editor({ state }: { state: string }) {
     return <div>{state}</div>;
@@ -101,7 +97,7 @@ function Editor({ state }: EditorParams) {
 }
 ```
 
-Destructured parameters have no parameter identifier, so the rule uses `params` for the `{{paramName}}` placeholder (`Params` for `{{upperFirstParamName}}`). Additional destructured parameters use `params2`, `params3`, and so on, skipping names already used by named parameters. These names stay stable across autofix passes. The configured `parameterTypeNamePattern` still applies.
+For destructured parameters, the naming pattern uses `params` in place of a parameter name.
 
 ### Function return type
 
@@ -175,9 +171,7 @@ function foo(options: FooOptions, config: FooConfig) {}
 
 ## Notes
 
--   The rule also reports inline object types in callbacks. When a callback is the sole argument to a call assigned to an object property such as `render: vi.fn(callback)`, the rule can use the property name to name the type alias.
--   When extraction preserves the original bindings, autofix uses the function's stable name. For anonymous callbacks, an editor suggestion uses `callback` as the function name in the configured naming pattern.
--   Types that depend on bindings unavailable at the insertion point receive a diagnostic only.
+-   Anonymous callbacks may get an editor suggestion that uses `callback` in the naming pattern.
 -   When a function has multiple inline object types (e.g., multiple parameters or both parameter and return type), each will be extracted separately. Running `eslint --fix` multiple times may be needed to fix all issues.
 -   The generated type is inserted directly above the statement containing the function.
 -   Using the parameter name in the type pattern (via `{{paramName}}` or `{{upperFirstParamName}}`) ensures unique type names when multiple parameters have inline object types.
