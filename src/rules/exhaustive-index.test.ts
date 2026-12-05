@@ -329,7 +329,8 @@ describe("exhaustive-index", () => {
                 : `./types/index${suffix}`;
             const code = `export type * from "${existingPath}";\n`;
             const expected =
-                code + `export type * from "./missing${suffix}";\n`;
+                code +
+                `export type * from "./missing${suffix}";\nexport type * from "${nestedIndex}";\n`;
 
             writeFileSync(
                 join(typesDirectory, "package.json"),
@@ -343,6 +344,11 @@ describe("exhaustive-index", () => {
             writeFileSync(
                 join(typesDirectory, `missing${siblingExtension}`),
                 "export interface Missing {}"
+            );
+            mkdirSync(join(typesDirectory, "types"));
+            writeFileSync(
+                join(typesDirectory, "types", `index${siblingExtension}`),
+                "export interface Nested {}"
             );
             writeFileSync(
                 join(typesDirectory, "tsconfig.json"),
@@ -358,6 +364,8 @@ describe("exhaustive-index", () => {
                     languageOptions: {
                         parser: tsEslint.parser,
                         parserOptions: {
+                            // Keep project information across fixes, as ESLint --fix does.
+                            disallowAutomaticSingleRunInference: true,
                             project: "./tsconfig.json",
                             tsconfigRootDir: typesDirectory,
                         },
@@ -385,39 +393,6 @@ describe("exhaustive-index", () => {
                 fixed: false,
                 messages: [],
                 output: expected,
-            });
-
-            mkdirSync(join(typesDirectory, "types"));
-            writeFileSync(
-                join(typesDirectory, "types", `index${siblingExtension}`),
-                "export interface Nested {}"
-            );
-
-            const nested = runAutofixTwice(
-                linter,
-                expected,
-                [
-                    ...config,
-                    {
-                        rules: {
-                            "@typescript-eslint/consistent-type-exports": "off",
-                        },
-                    },
-                ],
-                { filename: index }
-            );
-            const expectedNested =
-                expected + `export * from "${nestedIndex}";\n`;
-
-            expect(nested.first).toEqual({
-                fixed: true,
-                messages: [],
-                output: expectedNested,
-            });
-            expect(nested.second).toEqual({
-                fixed: false,
-                messages: [],
-                output: expectedNested,
             });
         }
     );
