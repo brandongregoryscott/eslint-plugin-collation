@@ -330,7 +330,7 @@ describe("exhaustive-index", () => {
             const code = `export type * from "${existingPath}";\n`;
             const expected =
                 code +
-                `export type * from "./missing${suffix}";\nexport type * from "${nestedIndex}";\n`;
+                `export type * from "./missing${suffix}";\nexport * from "${nestedIndex}";\n`;
 
             writeFileSync(
                 join(typesDirectory, "package.json"),
@@ -348,7 +348,7 @@ describe("exhaustive-index", () => {
             mkdirSync(join(typesDirectory, "types"));
             writeFileSync(
                 join(typesDirectory, "types", `index${siblingExtension}`),
-                "export interface Nested {}"
+                'export const nested = "nested";'
             );
             writeFileSync(
                 join(typesDirectory, "tsconfig.json"),
