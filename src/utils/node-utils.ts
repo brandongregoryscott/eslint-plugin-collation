@@ -259,6 +259,12 @@ function isStaticBlock(
     return node?.type === AST_NODE_TYPES.StaticBlock;
 }
 
+function isSuper(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.Super {
+    return node?.type === AST_NODE_TYPES.Super;
+}
+
 function isThisExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ThisExpression {
@@ -441,6 +447,7 @@ export {
     isSequenceExpression,
     isSpreadElement,
     isStaticBlock,
+    isSuper,
     isThisExpression,
     isTSAbstractMethodDefinition,
     isTSAsExpression,

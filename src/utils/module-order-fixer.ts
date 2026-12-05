@@ -4,10 +4,21 @@ import { AST_NODE_TYPES, AST_TOKEN_TYPES } from "@typescript-eslint/utils";
 import isEmpty from "lodash/isEmpty";
 import { descendants } from "./ast";
 import {
+    isClassDeclaration,
     isDecorator,
+    isExportAllDeclaration,
+    isExportDefaultDeclaration,
+    isExportNamedDeclaration,
+    isFunctionDeclaration,
+    isIdentifier,
+    isImportDeclaration,
     isMethodDefinition,
+    isProperty,
+    isSpreadElement,
     isStaticBlock,
     isTSAsExpression,
+    isTSDeclareFunction,
+    isTSInterfaceDeclaration,
     isTSNonNullExpression,
     isTSSatisfiesExpression,
     isTSTypeAssertion,
@@ -160,7 +171,7 @@ function isPassiveExpression(
             return node.elements.every(
                 (element) =>
                     element == null ||
-                    (element.type !== AST_NODE_TYPES.SpreadElement &&
+                    (!isSpreadElement(element) &&
                         isPassiveExpression(element, source))
             );
         case AST_NODE_TYPES.ArrowFunctionExpression:
@@ -172,7 +183,7 @@ function isPassiveExpression(
         case AST_NODE_TYPES.ObjectExpression:
             return node.properties.every(
                 (property) =>
-                    property.type === AST_NODE_TYPES.Property &&
+                    isProperty(property) &&
                     !property.computed &&
                     isPassiveExpression(property.value, source)
             );
@@ -192,20 +203,8 @@ function evaluationOf(node: TSESTree.Node, source: SourceCode): Evaluation {
 
             return isPassiveClass(node, source) ? "passive" : "eager";
 
-        case AST_NODE_TYPES.ExportDefaultDeclaration:
-            switch (node.declaration.type) {
-                case AST_NODE_TYPES.ClassDeclaration:
-                case AST_NODE_TYPES.FunctionDeclaration:
-                case AST_NODE_TYPES.TSDeclareFunction:
-                case AST_NODE_TYPES.TSInterfaceDeclaration:
-                    return evaluationOf(node.declaration, source);
-                default:
-                    return isPassiveExpression(node.declaration, source)
-                        ? "passive"
-                        : "eager";
-            }
-
         case AST_NODE_TYPES.ExportAllDeclaration:
+
         case AST_NODE_TYPES.FunctionDeclaration:
         case AST_NODE_TYPES.ImportDeclaration:
         case AST_NODE_TYPES.TSDeclareFunction:
@@ -213,6 +212,24 @@ function evaluationOf(node: TSESTree.Node, source: SourceCode): Evaluation {
         case AST_NODE_TYPES.TSNamespaceExportDeclaration:
         case AST_NODE_TYPES.TSTypeAliasDeclaration:
             return "hoisted";
+
+        case AST_NODE_TYPES.ExportDefaultDeclaration: {
+            const { declaration } = node;
+
+            if (
+                isClassDeclaration(declaration) ||
+                isFunctionDeclaration(declaration) ||
+                isTSDeclareFunction(declaration) ||
+                isTSInterfaceDeclaration(declaration)
+            ) {
+                return evaluationOf(declaration, source);
+            }
+
+            return isPassiveExpression(declaration, source)
+                ? "passive"
+                : "eager";
+        }
+
         case AST_NODE_TYPES.ExportNamedDeclaration:
             return node.declaration == null
                 ? "hoisted"
@@ -236,7 +253,7 @@ function evaluationOf(node: TSESTree.Node, source: SourceCode): Evaluation {
             return (node.kind === "const" || node.kind === "let") &&
                 node.declarations.every(
                     ({ id, init }) =>
-                        id.type === AST_NODE_TYPES.Identifier &&
+                        isIdentifier(id) &&
                         (init == null || isPassiveExpression(init, source))
                 )
                 ? "passive"
@@ -247,11 +264,10 @@ function evaluationOf(node: TSESTree.Node, source: SourceCode): Evaluation {
 }
 
 function requestsModule(node: ModuleStatement) {
-    return node.type === AST_NODE_TYPES.ImportDeclaration
+    return isImportDeclaration(node)
         ? node.importKind !== "type"
-        : (node.type === AST_NODE_TYPES.ExportAllDeclaration ||
-              (node.type === AST_NODE_TYPES.ExportNamedDeclaration &&
-                  node.source != null)) &&
+        : (isExportAllDeclaration(node) ||
+              (isExportNamedDeclaration(node) && node.source != null)) &&
               node.exportKind !== "type";
 }
 
@@ -354,15 +370,14 @@ function canContinueStatement(
     }
 
     const declaration =
-        node.type === AST_NODE_TYPES.ExportNamedDeclaration ||
-        node.type === AST_NODE_TYPES.ExportDefaultDeclaration
+        isExportNamedDeclaration(node) || isExportDefaultDeclaration(node)
             ? node.declaration
             : node;
 
     return (
         source.getLastToken(node)?.value !== ";" &&
-        declaration?.type !== AST_NODE_TYPES.ClassDeclaration &&
-        declaration?.type !== AST_NODE_TYPES.FunctionDeclaration
+        !isClassDeclaration(declaration) &&
+        !isFunctionDeclaration(declaration)
     );
 }
 

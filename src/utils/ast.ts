@@ -1,12 +1,14 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
-import { AST_NODE_TYPES } from "@typescript-eslint/utils";
 import isArray from "lodash/isArray";
 import last from "lodash/last";
 import {
     isArrayPattern,
+    isArrowFunctionExpression,
     isAssignmentPattern,
     isBlockStatement,
+    isFunctionDeclaration,
+    isFunctionExpression,
     isIdentifier,
     isMethodDefinition,
     isObjectPattern,
@@ -62,11 +64,9 @@ function* descendants(
 
             if (
                 skipFunctions &&
-                [
-                    AST_NODE_TYPES.FunctionDeclaration,
-                    AST_NODE_TYPES.FunctionExpression,
-                    AST_NODE_TYPES.ArrowFunctionExpression,
-                ].includes(next.type)
+                (isFunctionDeclaration(next) ||
+                    isFunctionExpression(next) ||
+                    isArrowFunctionExpression(next))
             ) {
                 continue;
             }

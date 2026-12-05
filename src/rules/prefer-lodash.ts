@@ -24,10 +24,12 @@ import {
     isMemberExpression,
     isNewExpression,
     isObjectExpression,
+    isObjectPattern,
     isProperty,
     isReturnStatement,
     isSequenceExpression,
     isSpreadElement,
+    isSuper,
     isTSNonNullExpression,
     isUnaryExpression,
     isVariableDeclarator,
@@ -1129,7 +1131,7 @@ const preferLodash = createRule<
                 case AST_NODE_TYPES.Property:
                     return (
                         parent.value !== node ||
-                        parent.parent?.type !== AST_NODE_TYPES.ObjectPattern ||
+                        !isObjectPattern(parent.parent) ||
                         indexRead(parent)
                     );
                 case AST_NODE_TYPES.TaggedTemplateExpression:
@@ -1147,7 +1149,7 @@ const preferLodash = createRule<
             if (
                 !node.computed ||
                 (!methods.has("first") && !methods.has("last")) ||
-                node.object.type === AST_NODE_TYPES.Super ||
+                isSuper(node.object) ||
                 !supportedReceiver(node, node.object, node.optional) ||
                 !indexRead(node)
             ) {
@@ -1164,7 +1166,7 @@ const preferLodash = createRule<
 
                 if (
                     slice != null &&
-                    slice.object.type !== AST_NODE_TYPES.Super &&
+                    !isSuper(slice.object) &&
                     isCallExpression(object)
                 ) {
                     const [start, end] = object.arguments;
@@ -1335,7 +1337,7 @@ const preferLodash = createRule<
 
             if (
                 at != null &&
-                at.object.type !== AST_NODE_TYPES.Super &&
+                !isSuper(at.object) &&
                 (position === 0 || position === -1) &&
                 supportedReceiver(node, at.object, at.optional) &&
                 everyType(

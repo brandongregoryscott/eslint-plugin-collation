@@ -3,6 +3,7 @@ import type { Scope } from "@typescript-eslint/utils/ts-eslint";
 import { ASTUtils, AST_NODE_TYPES } from "@typescript-eslint/utils";
 import isString from "lodash/isString";
 import { RuleName } from "../enums/rule-name";
+import { isLiteral } from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
 
 // Matches ".", "..", and paths like "./card", "../types", and "@/components".
@@ -55,10 +56,7 @@ const noDependencyReexports = createRule({
                             ? importType.argument.literal
                             : undefined);
 
-                    return (
-                        source?.type === AST_NODE_TYPES.Literal &&
-                        isDependency(source.value)
-                    );
+                    return isLiteral(source) && isDependency(source.value);
                 }
 
                 case AST_NODE_TYPES.TSQualifiedName:
