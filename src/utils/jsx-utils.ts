@@ -32,6 +32,18 @@ type FunctionComponentConversionOptions = {
     source: SourceCode;
 };
 
+/**
+ * Matches a simple JSX component tag that can also be used as a binding name.
+ * The first character is uppercase so JSX treats the tag as a component.
+ *
+ * @example
+ * JSX_COMPONENT_NAME_PATTERN.test("Badge_2"); // true
+ * JSX_COMPONENT_NAME_PATTERN.test("Badge$Icon"); // true
+ * JSX_COMPONENT_NAME_PATTERN.test("badge"); // false
+ * JSX_COMPONENT_NAME_PATTERN.test("Badge.Icon"); // false
+ */
+const JSX_COMPONENT_NAME_PATTERN = /^[A-Z][$\w]*$/u;
+
 class JsxUtils {
     static planFunctionComponentConversion(
         options: FunctionComponentConversionOptions
@@ -40,7 +52,7 @@ class JsxUtils {
 
         if (
             source.ast.sourceType !== "module" ||
-            !/^[A-Z][$\w]*$/u.test(componentName) ||
+            !JSX_COMPONENT_NAME_PATTERN.test(componentName) ||
             componentName === "React" ||
             !("body" in node) ||
             node.body == null ||

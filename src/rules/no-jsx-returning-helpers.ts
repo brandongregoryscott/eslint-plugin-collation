@@ -16,6 +16,16 @@ import {
 import { ReactComponentDetector } from "../utils/react-component-detector";
 import { createRule } from "../utils/rule-utils";
 
+/**
+ * Matches helper names eligible for a suggested component rename. The name
+ * starts with a lowercase ASCII letter and continues with letters or digits.
+ *
+ * @example
+ * SUGGESTIBLE_HELPER_NAME_PATTERN.test("renderBadge2"); // true
+ * SUGGESTIBLE_HELPER_NAME_PATTERN.test("render_badge"); // false
+ */
+const SUGGESTIBLE_HELPER_NAME_PATTERN = /^[a-z][A-Za-z0-9]*$/u;
+
 const noJsxReturningHelpers = createRule({
     create(context) {
         const { sourceCode } = context;
@@ -38,7 +48,9 @@ const noJsxReturningHelpers = createRule({
 
             if (isVariableDeclarator(parent) && isIdentifier(parent.id)) {
                 name = parent.id;
-            } else if (
+            }
+
+            if (
                 isMethodDefinition(parent) ||
                 isPropertyDefinition(parent) ||
                 isProperty(parent)
@@ -67,7 +79,8 @@ const noJsxReturningHelpers = createRule({
             }
 
             const componentName =
-                isIdentifier(name) && /^[a-z][A-Za-z0-9]*$/u.test(name.name)
+                isIdentifier(name) &&
+                SUGGESTIBLE_HELPER_NAME_PATTERN.test(name.name)
                     ? upperFirst(name.name.replace(/^render(?=[A-Z])/u, ""))
                     : undefined;
             const edits =
