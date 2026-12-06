@@ -1,10 +1,20 @@
 import type { FlatConfig, Linter } from "@typescript-eslint/utils/ts-eslint";
 import { RuleTester } from "@typescript-eslint/rule-tester";
+import tsEslint from "typescript-eslint";
 import { afterAll, describe, it } from "vitest";
 
 RuleTester.it = it;
 RuleTester.describe = describe;
 RuleTester.afterAll = afterAll;
+
+function createTsxRuleTester(): RuleTester {
+    return new RuleTester({
+        languageOptions: {
+            parser: tsEslint.parser,
+            parserOptions: { ecmaFeatures: { jsx: true } },
+        },
+    });
+}
 
 function runAutofixTwice(
     linter: Linter,
@@ -18,4 +28,4 @@ function runAutofixTwice(
     return { first, second };
 }
 
-export { RuleTester, runAutofixTwice };
+export { createTsxRuleTester, RuleTester, runAutofixTwice };

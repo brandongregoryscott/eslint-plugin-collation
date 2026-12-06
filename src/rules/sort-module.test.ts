@@ -4,15 +4,14 @@ import { codeBlock } from "common-tags";
 import tsEslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
 import { rules } from "../index";
-import { RuleTester, runAutofixTwice } from "../test/test-utils";
+import {
+    createTsxRuleTester,
+    RuleTester,
+    runAutofixTwice,
+} from "../test/test-utils";
 import { sortModule } from "./sort-module";
 
-const ruleTester = new RuleTester({
-    languageOptions: {
-        parser: tsEslint.parser,
-        parserOptions: { ecmaFeatures: { jsx: true } },
-    },
-});
+const ruleTester = createTsxRuleTester();
 
 ruleTester.run("sort-module", sortModule, {
     invalid: [

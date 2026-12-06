@@ -16,11 +16,9 @@ import {
     isProperty,
     isSpreadElement,
     isStaticBlock,
-    isTSAsExpression,
     isTSDeclareFunction,
+    isTSExpressionWrapper,
     isTSInterfaceDeclaration,
-    isTSNonNullExpression,
-    isTSSatisfiesExpression,
     isTSTypeAssertion,
 } from "./node-utils";
 
@@ -29,12 +27,7 @@ type ModuleStatement = TSESTree.Program["body"][number];
 type Evaluation = "barrier" | "eager" | "hoisted" | "passive";
 
 function unwrapExpression(node: TSESTree.Node): TSESTree.Node {
-    if (
-        isTSAsExpression(node) ||
-        isTSNonNullExpression(node) ||
-        isTSSatisfiesExpression(node) ||
-        isTSTypeAssertion(node)
-    ) {
+    if (isTSExpressionWrapper(node) || isTSTypeAssertion(node)) {
         return unwrapExpression(node.expression);
     }
 

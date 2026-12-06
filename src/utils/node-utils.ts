@@ -289,6 +289,19 @@ function isTSAsExpression(
     return node?.type === AST_NODE_TYPES.TSAsExpression;
 }
 
+function isTSExpressionWrapper(
+    node: null | TSESTree.Node | undefined
+): node is
+    | TSESTree.TSAsExpression
+    | TSESTree.TSNonNullExpression
+    | TSESTree.TSSatisfiesExpression {
+    return (
+        isTSAsExpression(node) ||
+        isTSNonNullExpression(node) ||
+        isTSSatisfiesExpression(node)
+    );
+}
+
 function isTSDeclareFunction(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSDeclareFunction {
@@ -461,6 +474,7 @@ export {
     isTSDeclareFunction,
     isTSEnumDeclaration,
     isTSExportAssignment,
+    isTSExpressionWrapper,
     isTSImportEqualsDeclaration,
     isTSInterfaceDeclaration,
     isTSMethodSignature,

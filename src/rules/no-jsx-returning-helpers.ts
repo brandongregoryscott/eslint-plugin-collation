@@ -10,9 +10,7 @@ import {
     isPrivateIdentifier,
     isProperty,
     isPropertyDefinition,
-    isTSAsExpression,
-    isTSNonNullExpression,
-    isTSSatisfiesExpression,
+    isTSExpressionWrapper,
     isVariableDeclarator,
 } from "../utils/node-utils";
 import { ReactComponentDetector } from "../utils/react-component-detector";
@@ -26,15 +24,16 @@ const noJsxReturningHelpers = createRule({
         function check(node: FunctionNode): void {
             let current: TSESTree.Node = node;
 
-            while (
-                isTSAsExpression(current.parent) ||
-                isTSNonNullExpression(current.parent) ||
-                isTSSatisfiesExpression(current.parent)
-            ) {
+            while (isTSExpressionWrapper(current.parent)) {
                 current = current.parent;
             }
 
             const { parent } = current;
+
+            if (react.isComponentRenderMember(parent)) {
+                return;
+            }
+
             let name: TSESTree.Node | undefined;
 
             if (isVariableDeclarator(parent) && isIdentifier(parent.id)) {
@@ -52,26 +51,6 @@ const noJsxReturningHelpers = createRule({
                         (isIdentifier(key) || isPrivateIdentifier(key)))
                 ) {
                     name = key;
-                }
-
-                if (
-                    !isProperty(parent) &&
-                    !parent.static &&
-                    (isPropertyDefinition(parent) ||
-                        parent.kind === "method") &&
-                    ((isIdentifier(key) &&
-                        !parent.computed &&
-                        key.name === "render") ||
-                        (isLiteral(key) && key.value === "render"))
-                ) {
-                    const { superClass } = parent.parent.parent;
-
-                    if (
-                        superClass != null &&
-                        react.isComponentSuperclass(superClass)
-                    ) {
-                        return;
-                    }
                 }
             }
 
@@ -94,11 +73,11 @@ const noJsxReturningHelpers = createRule({
             const edits =
                 componentName == null
                     ? undefined
-                    : JsxUtils.planFunctionComponentConversion(
-                          node,
+                    : JsxUtils.planFunctionComponentConversion({
                           componentName,
-                          sourceCode
-                      );
+                          node,
+                          source: sourceCode,
+                      });
 
             context.report({
                 data: { name: sourceCode.getText(name) },

@@ -24,12 +24,18 @@ import {
 
 type Edit = { node: TSESTree.Node; text: string };
 
+type FunctionComponentConversionOptions = {
+    componentName: string;
+    node: FunctionNode;
+    source: SourceCode;
+};
+
 class JsxUtils {
     static planFunctionComponentConversion(
-        node: FunctionNode,
-        componentName: string,
-        source: SourceCode
+        options: FunctionComponentConversionOptions
     ): Edit[] | undefined {
+        const { componentName, node, source } = options;
+
         if (
             source.ast.sourceType !== "module" ||
             !/^[A-Z][$\w]*$/u.test(componentName) ||

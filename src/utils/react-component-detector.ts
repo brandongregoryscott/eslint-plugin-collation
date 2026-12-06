@@ -16,13 +16,15 @@ import {
     isImportSpecifier,
     isJSXElement,
     isJSXFragment,
+    isLiteral,
     isLogicalExpression,
     isMemberExpression,
     isMethodDefinition,
     isProperty,
+    isPropertyDefinition,
     isReturnStatement,
     isTSAsExpression,
-    isTSNonNullExpression,
+    isTSExpressionWrapper,
     isTSQualifiedName,
     isTSSatisfiesExpression,
     isTSTypeReference,
@@ -85,6 +87,29 @@ class ReactComponentDetector {
         }
 
         return this.returnsJSX(node);
+    }
+
+    isComponentRenderMember(node: null | TSESTree.Node | undefined): boolean {
+        if (
+            (!isPropertyDefinition(node) &&
+                (!isMethodDefinition(node) || node.kind !== "method")) ||
+            node.static
+        ) {
+            return false;
+        }
+
+        const { key } = node;
+
+        if (
+            !(isIdentifier(key) && !node.computed && key.name === "render") &&
+            !(isLiteral(key) && key.value === "render")
+        ) {
+            return false;
+        }
+
+        const { superClass } = node.parent.parent;
+
+        return superClass != null && this.isComponentSuperclass(superClass);
     }
 
     isComponentSuperclass(node: TSESTree.Expression): boolean {
@@ -209,11 +234,7 @@ class ReactComponentDetector {
             return this.#returnsJSX(node.left) || this.#returnsJSX(node.right);
         }
 
-        if (
-            isTSAsExpression(node) ||
-            isTSSatisfiesExpression(node) ||
-            isTSNonNullExpression(node)
-        ) {
+        if (isTSExpressionWrapper(node)) {
             return this.#returnsJSX(node.expression);
         }
 
