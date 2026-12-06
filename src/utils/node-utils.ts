@@ -163,10 +163,22 @@ function isJSXElement(
     return node?.type === AST_NODE_TYPES.JSXElement;
 }
 
+function isJSXExpressionContainer(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.JSXExpressionContainer {
+    return node?.type === AST_NODE_TYPES.JSXExpressionContainer;
+}
+
 function isJSXFragment(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.JSXFragment {
     return node?.type === AST_NODE_TYPES.JSXFragment;
+}
+
+function isJSXIdentifier(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.JSXIdentifier {
+    return node?.type === AST_NODE_TYPES.JSXIdentifier;
 }
 
 function isLiteral(
@@ -450,7 +462,9 @@ export {
     isImportSpecifier,
     isJSXClosingElement,
     isJSXElement,
+    isJSXExpressionContainer,
     isJSXFragment,
+    isJSXIdentifier,
     isLiteral,
     isLogicalExpression,
     isMemberExpression,

@@ -13,7 +13,9 @@ import {
     isFunctionExpression,
     isIdentifier,
     isJSXElement,
+    isJSXExpressionContainer,
     isJSXFragment,
+    isJSXIdentifier,
     isProgram,
     isSequenceExpression,
     isSpreadElement,
@@ -124,7 +126,7 @@ class JsxUtils {
                 call.optional ||
                 call.typeArguments != null ||
                 call.arguments.length !== 1 ||
-                call.parent.type !== AST_NODE_TYPES.JSXExpressionContainer ||
+                !isJSXExpressionContainer(call.parent) ||
                 !(
                     isJSXElement(call.parent.parent) ||
                     isJSXFragment(call.parent.parent)
@@ -189,8 +191,7 @@ class JsxUtils {
 
         for (const child of descendants(source.ast, source)) {
             if (
-                ((isIdentifier(child) ||
-                    child.type === AST_NODE_TYPES.JSXIdentifier) &&
+                ((isIdentifier(child) || isJSXIdentifier(child)) &&
                     child.name === componentName) ||
                 (isCallExpression(child) &&
                     isIdentifier(child.callee) &&
