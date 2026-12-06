@@ -163,10 +163,22 @@ function isJSXElement(
     return node?.type === AST_NODE_TYPES.JSXElement;
 }
 
+function isJSXExpressionContainer(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.JSXExpressionContainer {
+    return node?.type === AST_NODE_TYPES.JSXExpressionContainer;
+}
+
 function isJSXFragment(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.JSXFragment {
     return node?.type === AST_NODE_TYPES.JSXFragment;
+}
+
+function isJSXIdentifier(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.JSXIdentifier {
+    return node?.type === AST_NODE_TYPES.JSXIdentifier;
 }
 
 function isLiteral(
@@ -229,6 +241,12 @@ function isProperty(
     return node?.type === AST_NODE_TYPES.Property;
 }
 
+function isPropertyDefinition(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.PropertyDefinition {
+    return node?.type === AST_NODE_TYPES.PropertyDefinition;
+}
+
 function isRestElement(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.RestElement {
@@ -281,6 +299,19 @@ function isTSAsExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSAsExpression {
     return node?.type === AST_NODE_TYPES.TSAsExpression;
+}
+
+function isTSExpressionWrapper(
+    node: null | TSESTree.Node | undefined
+): node is
+    | TSESTree.TSAsExpression
+    | TSESTree.TSNonNullExpression
+    | TSESTree.TSSatisfiesExpression {
+    return (
+        isTSAsExpression(node) ||
+        isTSNonNullExpression(node) ||
+        isTSSatisfiesExpression(node)
+    );
 }
 
 function isTSDeclareFunction(
@@ -431,7 +462,9 @@ export {
     isImportSpecifier,
     isJSXClosingElement,
     isJSXElement,
+    isJSXExpressionContainer,
     isJSXFragment,
+    isJSXIdentifier,
     isLiteral,
     isLogicalExpression,
     isMemberExpression,
@@ -442,6 +475,7 @@ export {
     isPrivateIdentifier,
     isProgram,
     isProperty,
+    isPropertyDefinition,
     isRestElement,
     isReturnStatement,
     isSequenceExpression,
@@ -454,6 +488,7 @@ export {
     isTSDeclareFunction,
     isTSEnumDeclaration,
     isTSExportAssignment,
+    isTSExpressionWrapper,
     isTSImportEqualsDeclaration,
     isTSInterfaceDeclaration,
     isTSMethodSignature,

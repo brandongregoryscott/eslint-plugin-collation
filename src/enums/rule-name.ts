@@ -7,6 +7,7 @@ enum RuleName {
     NoDestructuredPropsParameter = "no-destructured-props-parameter",
     NoInlineExport = "no-inline-export",
     NoInlineObjectType = "no-inline-object-type",
+    NoJsxReturningHelpers = "no-jsx-returning-helpers",
     PreferImport = "prefer-import",
     PreferLodash = "prefer-lodash",
     PreferNativePrivateSyntax = "prefer-native-private-syntax",

@@ -1,14 +1,8 @@
 import { codeBlock } from "common-tags";
-import tsEslint from "typescript-eslint";
-import { RuleTester } from "../test/test-utils";
+import { createTsxRuleTester } from "../test/test-utils";
 import { noDestructuredParameter } from "./no-destructured-parameter";
 
-const ruleTester = new RuleTester({
-    languageOptions: {
-        parser: tsEslint.parser,
-        parserOptions: { ecmaFeatures: { jsx: true } },
-    },
-});
+const ruleTester = createTsxRuleTester();
 
 ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
     invalid: [

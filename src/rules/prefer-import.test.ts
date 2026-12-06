@@ -1,15 +1,10 @@
 import { codeBlock } from "common-tags";
-import tsEslint from "typescript-eslint";
 import { LODASH_IMPORTS } from "../constants/lodash-imports";
 import { TWILIO_PASTE_IMPORTS } from "../constants/twilio-paste-imports";
-import { RuleTester } from "../test/test-utils";
+import { createTsxRuleTester } from "../test/test-utils";
 import { preferImport } from "./prefer-import";
 
-const ruleTester = new RuleTester({
-    languageOptions: {
-        parser: tsEslint.parser,
-    },
-});
+const ruleTester = createTsxRuleTester();
 
 ruleTester.run("prefer-import", preferImport, {
     invalid: [
@@ -524,13 +519,6 @@ ruleTester.run("prefer-import", preferImport, {
                     messageId: "bannedGlobalType",
                 },
             ],
-            languageOptions: {
-                parserOptions: {
-                    ecmaFeatures: {
-                        jsx: true,
-                    },
-                },
-            },
             name: "global > flags JSX component without import",
             options: [
                 {
@@ -561,13 +549,6 @@ ruleTester.run("prefer-import", preferImport, {
                     messageId: "bannedGlobalType",
                 },
             ],
-            languageOptions: {
-                parserOptions: {
-                    ecmaFeatures: {
-                        jsx: true,
-                    },
-                },
-            },
             name: "global > flags self-closing JSX component without import",
             options: [
                 {
@@ -2131,13 +2112,6 @@ ruleTester.run("prefer-import", preferImport, {
                 import { Text } from '@/components';
                 const elem = <Text>Hello</Text>
             `,
-            languageOptions: {
-                parserOptions: {
-                    ecmaFeatures: {
-                        jsx: true,
-                    },
-                },
-            },
             name: "global > allows imported JSX component",
             options: [
                 {
@@ -2153,13 +2127,6 @@ ruleTester.run("prefer-import", preferImport, {
                 const Text = (props) => <div>{props.children}</div>;
                 const elem = <Text>Hello</Text>
             `,
-            languageOptions: {
-                parserOptions: {
-                    ecmaFeatures: {
-                        jsx: true,
-                    },
-                },
-            },
             name: "global > no error when JSX component is a local variable",
             options: [
                 {
