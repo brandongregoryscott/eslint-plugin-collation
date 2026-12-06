@@ -2,6 +2,7 @@ import type { TSESTree } from "@typescript-eslint/utils";
 import upperFirst from "lodash/upperFirst";
 import type { FunctionNode } from "../utils/ast";
 import { RuleName } from "../enums/rule-name";
+import { JsxUtils } from "../utils/jsx-utils";
 import {
     isIdentifier,
     isLiteral,
@@ -14,7 +15,6 @@ import {
     isTSSatisfiesExpression,
     isVariableDeclarator,
 } from "../utils/node-utils";
-import { planFunctionComponentConversion } from "../utils/react-component-conversion";
 import { ReactComponentDetector } from "../utils/react-component-detector";
 import { createRule } from "../utils/rule-utils";
 
@@ -94,7 +94,7 @@ const noJsxReturningHelpers = createRule({
             const edits =
                 componentName == null
                     ? undefined
-                    : planFunctionComponentConversion(
+                    : JsxUtils.planFunctionComponentConversion(
                           node,
                           componentName,
                           sourceCode
