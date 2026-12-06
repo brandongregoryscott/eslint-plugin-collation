@@ -9,6 +9,7 @@ import { descendants } from "./ast";
 import {
     isBlockStatement,
     isCallExpression,
+    isExpressionStatement,
     isFunctionDeclaration,
     isFunctionExpression,
     isIdentifier,
@@ -74,7 +75,7 @@ function planJsxHelperConversion(
         (isBlockStatement(node.body) &&
             node.body.body.some(
                 (statement) =>
-                    statement.type === AST_NODE_TYPES.ExpressionStatement &&
+                    isExpressionStatement(statement) &&
                     statement.directive === "use strict"
             ))
     ) {

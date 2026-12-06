@@ -1,5 +1,4 @@
 import type { TSESTree } from "@typescript-eslint/utils";
-import { AST_NODE_TYPES } from "@typescript-eslint/utils";
 import type { FunctionNode } from "../utils/ast";
 import { RuleName } from "../enums/rule-name";
 import { planJsxHelperConversion } from "../utils/jsx-helper-conversion";
@@ -9,6 +8,7 @@ import {
     isMethodDefinition,
     isPrivateIdentifier,
     isProperty,
+    isPropertyDefinition,
     isTSAsExpression,
     isTSNonNullExpression,
     isTSSatisfiesExpression,
@@ -40,7 +40,7 @@ const noJsxReturningHelpers = createRule({
                 name = parent.id;
             } else if (
                 isMethodDefinition(parent) ||
-                parent?.type === AST_NODE_TYPES.PropertyDefinition ||
+                isPropertyDefinition(parent) ||
                 isProperty(parent)
             ) {
                 const { key } = parent;
@@ -56,7 +56,7 @@ const noJsxReturningHelpers = createRule({
                 if (
                     !isProperty(parent) &&
                     !parent.static &&
-                    (parent.type === AST_NODE_TYPES.PropertyDefinition ||
+                    (isPropertyDefinition(parent) ||
                         parent.kind === "method") &&
                     ((isIdentifier(key) &&
                         !parent.computed &&

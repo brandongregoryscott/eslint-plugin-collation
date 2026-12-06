@@ -229,6 +229,12 @@ function isProperty(
     return node?.type === AST_NODE_TYPES.Property;
 }
 
+function isPropertyDefinition(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.PropertyDefinition {
+    return node?.type === AST_NODE_TYPES.PropertyDefinition;
+}
+
 function isRestElement(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.RestElement {
@@ -442,6 +448,7 @@ export {
     isPrivateIdentifier,
     isProgram,
     isProperty,
+    isPropertyDefinition,
     isRestElement,
     isReturnStatement,
     isSequenceExpression,
