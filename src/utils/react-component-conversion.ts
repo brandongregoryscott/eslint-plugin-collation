@@ -3,7 +3,6 @@ import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
 import { AST_NODE_TYPES } from "@typescript-eslint/utils";
 import isEmpty from "lodash/isEmpty";
 import sortBy from "lodash/sortBy";
-import upperFirst from "lodash/upperFirst";
 import type { FunctionNode } from "./ast";
 import { descendants } from "./ast";
 import {
@@ -25,15 +24,15 @@ import {
 
 type Edit = { node: TSESTree.Node; text: string };
 
-function planJsxHelperConversion(
+function planFunctionComponentConversion(
     node: FunctionNode,
-    name: TSESTree.Node,
+    componentName: string,
     source: SourceCode
-): { componentName: string; edits: Edit[] } | undefined {
+): Edit[] | undefined {
     if (
         source.ast.sourceType !== "module" ||
-        !isIdentifier(name) ||
-        !/^[a-z][A-Za-z0-9]*$/u.test(name.name) ||
+        !/^[A-Z][$\w]*$/u.test(componentName) ||
+        componentName === "React" ||
         !("body" in node) ||
         node.body == null ||
         !("async" in node) ||
@@ -47,19 +46,26 @@ function planJsxHelperConversion(
 
     const { parent } = node;
     let declaration: TSESTree.Node;
+    let name: TSESTree.Identifier;
 
-    if (isFunctionDeclaration(node) && isProgram(parent)) {
+    if (
+        isFunctionDeclaration(node) &&
+        isIdentifier(node.id) &&
+        isProgram(parent)
+    ) {
         declaration = node;
+        name = node.id;
     } else if (
         isVariableDeclarator(parent) &&
-        parent.id === name &&
-        name.typeAnnotation == null &&
+        isIdentifier(parent.id) &&
+        parent.id.typeAnnotation == null &&
         isVariableDeclaration(parent.parent) &&
         parent.parent.kind === "const" &&
         isProgram(parent.parent.parent) &&
         (!isFunctionExpression(node) || node.id == null)
     ) {
         declaration = parent;
+        name = parent.id;
     } else {
         return undefined;
     }
@@ -87,14 +93,6 @@ function planJsxHelperConversion(
         .find((binding) => binding.identifiers.includes(name));
 
     if (variable == null || variable.defs.length !== 1) {
-        return undefined;
-    }
-
-    const componentName = upperFirst(
-        name.name.replace(/^render(?=[A-Z])/u, "")
-    );
-
-    if (componentName === "React") {
         return undefined;
     }
 
@@ -131,7 +129,7 @@ function planJsxHelperConversion(
         const container = call.parent;
         const [argumentStart, argumentEnd] = argument.range;
         const [callStart, callEnd] = call.range;
-        const [helperStart, helperEnd] = node.range;
+        const [functionStart, functionEnd] = node.range;
 
         if (
             isSpreadElement(argument) ||
@@ -142,7 +140,7 @@ function planJsxHelperConversion(
                     ({ range: [start, end] }) =>
                         start < argumentStart || end > argumentEnd
                 ) ||
-            (helperStart <= callStart && callEnd <= helperEnd)
+            (functionStart <= callStart && callEnd <= functionEnd)
         ) {
             return undefined;
         }
@@ -224,7 +222,7 @@ function planJsxHelperConversion(
         { node: parameter, text: replacement }
     );
 
-    return { componentName, edits };
+    return edits;
 }
 
-export { planJsxHelperConversion };
+export { planFunctionComponentConversion };

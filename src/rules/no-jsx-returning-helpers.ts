@@ -1,7 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
+import upperFirst from "lodash/upperFirst";
 import type { FunctionNode } from "../utils/ast";
 import { RuleName } from "../enums/rule-name";
-import { planJsxHelperConversion } from "../utils/jsx-helper-conversion";
 import {
     isIdentifier,
     isLiteral,
@@ -14,6 +14,7 @@ import {
     isTSSatisfiesExpression,
     isVariableDeclarator,
 } from "../utils/node-utils";
+import { planFunctionComponentConversion } from "../utils/react-component-conversion";
 import { ReactComponentDetector } from "../utils/react-component-detector";
 import { createRule } from "../utils/rule-utils";
 
@@ -86,24 +87,32 @@ const noJsxReturningHelpers = createRule({
                 return;
             }
 
-            const conversion = planJsxHelperConversion(node, name, sourceCode);
+            const componentName =
+                isIdentifier(name) && /^[a-z][A-Za-z0-9]*$/u.test(name.name)
+                    ? upperFirst(name.name.replace(/^render(?=[A-Z])/u, ""))
+                    : undefined;
+            const edits =
+                componentName == null
+                    ? undefined
+                    : planFunctionComponentConversion(
+                          node,
+                          componentName,
+                          sourceCode
+                      );
 
             context.report({
                 data: { name: sourceCode.getText(name) },
                 messageId: "jsxReturningHelper",
                 node: name,
                 suggest:
-                    conversion == null
+                    edits == null
                         ? []
                         : [
                               {
-                                  data: {
-                                      componentName: conversion.componentName,
-                                  },
+                                  data: { componentName },
                                   fix: (fixer) =>
-                                      conversion.edits.map(
-                                          ({ node: target, text }) =>
-                                              fixer.replaceText(target, text)
+                                      edits.map(({ node: target, text }) =>
+                                          fixer.replaceText(target, text)
                                       ),
                                   messageId: "convertToComponent",
                               },
