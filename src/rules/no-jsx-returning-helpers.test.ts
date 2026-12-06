@@ -12,6 +12,58 @@ const ruleTester = new RuleTester({
 
 ruleTester.run("no-jsx-returning-helpers", noJsxReturningHelpers, {
     invalid: [
+        {
+            code: codeBlock`
+                function renderBadge(props: BadgeProps) { return <span>{props.label}</span>; }
+                const View = () => <div>{renderBadge(props)}{renderBadge({ label: 'new' })}</div>;
+            `,
+            errors: [
+                {
+                    messageId: "jsxReturningHelper",
+                    suggestions: [
+                        {
+                            data: { componentName: "Badge" },
+                            messageId: "convertToComponent",
+                            output: codeBlock`
+                        function Badge({ props }: { props: BadgeProps }) { return <span>{props.label}</span>; }
+                        const View = () => <div><Badge props={props} /><Badge props={{ label: 'new' }} /></div>;
+                    `,
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: "const makeBadge = props => <span />; const View = () => <>{makeBadge(getProps())}</>;",
+            errors: [
+                {
+                    messageId: "jsxReturningHelper",
+                    suggestions: [
+                        {
+                            messageId: "convertToComponent",
+                            output: "const MakeBadge = ({ props }) => <span />; const View = () => <><MakeBadge props={getProps()} /></>;",
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
+        {
+            code: "const renderBadge = function (key) { return <span>{key}</span>; }; const View = () => <>{renderBadge('a')}</>;",
+            errors: [
+                {
+                    messageId: "jsxReturningHelper",
+                    suggestions: [
+                        {
+                            messageId: "convertToComponent",
+                            output: "const Badge = function ({ value: key }) { return <span>{key}</span>; }; const View = () => <><Badge value={'a'} /></>;",
+                        },
+                    ],
+                },
+            ],
+            output: null,
+        },
         ...[
             [
                 "function renderBadge(props) { return <span {...props} />; }",
@@ -55,6 +107,42 @@ ruleTester.run("no-jsx-returning-helpers", noJsxReturningHelpers, {
             [
                 "items.map(function renderItem(item) { return <Item key={item.id} />; });",
                 "renderItem",
+            ],
+            [
+                "export function renderBadge(props) { return <span />; } const View = () => <>{renderBadge(props)}</>;",
+                "renderBadge",
+            ],
+            [
+                "function renderBadge(props) { return <span />; } export { renderBadge }; const View = () => <>{renderBadge(props)}</>;",
+                "renderBadge",
+            ],
+            [
+                "function renderBadge(props) { return <span />; } const badge = renderBadge(props); const View = () => <>{renderBadge(props)}</>;",
+                "renderBadge",
+            ],
+            [
+                "function renderBadge(props) { return <span />; } const View = ({ Badge }) => <>{renderBadge(props)}</>;",
+                "renderBadge",
+            ],
+            [
+                "function renderBadge(props) { return <span />; } const View = () => <><Badge />{renderBadge(props)}</>;",
+                "renderBadge",
+            ],
+            [
+                "function renderBadge(props) { return <span />; } const View = () => <>{renderBadge(/* keep */ props)}</>;",
+                "renderBadge",
+            ],
+            [
+                "function renderBadge(props) { return <span />; } const View = () => <>{renderBadge(<>{renderBadge(props)}</>)}</>;",
+                "renderBadge",
+            ],
+            [
+                "function renderBadge(props) { return <span />; } const View = () => <div child={renderBadge(props)} />;",
+                "renderBadge",
+            ],
+            [
+                "function renderBadge(props) { return <span>{arguments.length}</span>; } const View = () => <>{renderBadge(props)}</>;",
+                "renderBadge",
             ],
         ].map(([code, name]) => ({
             code,

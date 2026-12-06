@@ -2,6 +2,7 @@ import type { TSESTree } from "@typescript-eslint/utils";
 import { AST_NODE_TYPES } from "@typescript-eslint/utils";
 import type { FunctionNode } from "../utils/ast";
 import { RuleName } from "../enums/rule-name";
+import { planJsxHelperConversion } from "../utils/jsx-helper-conversion";
 import {
     isIdentifier,
     isLiteral,
@@ -85,10 +86,28 @@ const noJsxReturningHelpers = createRule({
                 return;
             }
 
+            const conversion = planJsxHelperConversion(node, name, sourceCode);
+
             context.report({
                 data: { name: sourceCode.getText(name) },
                 messageId: "jsxReturningHelper",
                 node: name,
+                suggest:
+                    conversion == null
+                        ? []
+                        : [
+                              {
+                                  data: {
+                                      componentName: conversion.componentName,
+                                  },
+                                  fix: (fixer) =>
+                                      conversion.edits.map(
+                                          ({ node: target, text }) =>
+                                              fixer.replaceText(target, text)
+                                      ),
+                                  messageId: "convertToComponent",
+                              },
+                          ],
             });
         }
 
@@ -104,7 +123,10 @@ const noJsxReturningHelpers = createRule({
             description:
                 "Require named helpers that return JSX to be React components.",
         },
+        hasSuggestions: true,
         messages: {
+            convertToComponent:
+                "Convert this helper to <{{componentName}} /> and update its JSX call sites.",
             jsxReturningHelper:
                 "{{name}} returns JSX. Convert it to a React component and update its call sites to render it with JSX.",
         },

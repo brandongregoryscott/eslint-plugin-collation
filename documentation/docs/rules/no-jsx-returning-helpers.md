@@ -10,7 +10,7 @@ Requires named helpers that directly return JSX to become React components. The 
 
 Recognized React function components, React class instance `render` methods and fields, and inline anonymous callbacks such as `items.map(item => <Item key={item.id} />)` are allowed. Enable the rule by adding `"collation/no-jsx-returning-helpers": "warn"` to your ESLint rules.
 
-The rule emits diagnostics only. Changing a helper call to JSX can change behavior, so review the call sites when converting the helper.
+The rule offers an editor suggestion for eligible module-level helpers with one parameter when every use is a direct call in a JSX child. The suggestion renames the helper and passes the original argument as a single prop. Review the change before applying it because React controls when the converted component renders. Applying ESLint's `--fix` leaves the helper as written.
 
 ## Example
 
@@ -21,15 +21,19 @@ function renderBadge(props: BadgeProps) {
     return <span>{props.label}</span>;
 }
 
-const badge = renderBadge(props);
+const View = () => <div>{renderBadge(props)}</div>;
 ```
 
 Define a component and render it with JSX.
 
 ```tsx
-function Badge(props: BadgeProps) {
+function Badge({ props }: { props: BadgeProps }) {
     return <span>{props.label}</span>;
 }
 
-const badge = <Badge {...props} />;
+const View = () => (
+    <div>
+        <Badge props={props} />
+    </div>
+);
 ```
