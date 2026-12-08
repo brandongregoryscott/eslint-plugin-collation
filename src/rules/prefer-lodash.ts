@@ -213,7 +213,7 @@ const preferLodash = createRule<
                 keptRanges.push(mapper.node.range);
             }
 
-            const commentsSafe = Comments.preservesComments(
+            const commentsSafe = Comments.areWithinRanges(
                 source,
                 node,
                 keptRanges

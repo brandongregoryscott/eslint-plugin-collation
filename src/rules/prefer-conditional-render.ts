@@ -212,7 +212,7 @@ const preferConditionalRender = createRule({
                 };
 
                 if (
-                    !Comments.preservesComments(sourceCode, node, [
+                    !Comments.areWithinRanges(sourceCode, node, [
                         test.range,
                         consequent.range,
                     ])

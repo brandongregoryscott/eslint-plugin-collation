@@ -96,9 +96,7 @@ const preferImport = createRule<
 
             if (group.rule.replaceAsDefault !== true) {
                 return [
-                    `import ${
-                        typeOnly ? "type " : ""
-                    }${Comments.stringifyCommentedNodes(
+                    `import ${typeOnly ? "type " : ""}${Comments.stringifyNodes(
                         source,
                         group.items
                     )} from '${group.module}';`,
@@ -110,7 +108,7 @@ const preferImport = createRule<
                 const inside = source.getCommentsInside(specifier);
                 const comments = [...item.leading, ...inside];
 
-                const prefix = Comments.stringifyComments(comments, source);
+                const prefix = Comments.stringify(comments, source);
 
                 const tail = item.trailing
                     .map((comment) => ` ${source.getText(comment)} `)
@@ -125,7 +123,7 @@ const preferImport = createRule<
         function planReplacements(node: TSESTree.ImportDeclaration) {
             const rules = asArray(options[String(node.source.value)]);
             const specifiers = node.specifiers.filter(isImportSpecifier);
-            const items = Comments.groupNodesWithComments(
+            const items = Comments.groupWithNodes(
                 source,
                 specifiers,
                 node.range
@@ -209,7 +207,7 @@ const preferImport = createRule<
             const parts = other.map((specifier) => source.getText(specifier));
 
             if (!isEmpty(remaining)) {
-                parts.push(Comments.stringifyCommentedNodes(source, remaining));
+                parts.push(Comments.stringifyNodes(source, remaining));
             }
 
             return `import ${

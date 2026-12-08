@@ -34,7 +34,7 @@ const sortDependencyList = createRule({
                     return;
                 }
 
-                const items = Comments.groupNodesWithComments(
+                const items = Comments.groupWithNodes(
                     source,
                     list.elements.filter((element) => element != null),
                     list.range
@@ -54,11 +54,7 @@ const sortDependencyList = createRule({
                     fix: (fixer) =>
                         fixer.replaceText(
                             list,
-                            Comments.stringifyCommentedNodes(
-                                source,
-                                sorted,
-                                "[]"
-                            )
+                            Comments.stringifyNodes(source, sorted, "[]")
                         ),
                     messageId: "sortDependencyList",
                     node: list,

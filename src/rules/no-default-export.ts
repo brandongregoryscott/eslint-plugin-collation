@@ -49,10 +49,7 @@ const noDefaultExport = createRule({
                                         comment.range[1] <= declarationStart
                                 );
 
-                            const prefix = Comments.stringifyComments(
-                                comments,
-                                source
-                            );
+                            const prefix = Comments.stringify(comments, source);
 
                             return [
                                 fixer.insertTextBefore(

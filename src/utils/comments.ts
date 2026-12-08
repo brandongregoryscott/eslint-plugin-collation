@@ -10,8 +10,22 @@ type CommentedNode = {
 };
 
 class Comments {
+    static areWithinRanges(
+        source: SourceCode,
+        node: TSESTree.Node,
+        keptRanges: readonly TSESTree.Range[]
+    ): boolean {
+        return source
+            .getCommentsInside(node)
+            .every(({ range }) =>
+                keptRanges.some((keptRange) =>
+                    Comments.#isInRange(range, keptRange)
+                )
+            );
+    }
+
     // Keep ownership separate from formatting so sorting and splitting use the same rules.
-    static groupNodesWithComments(
+    static groupWithNodes(
         source: SourceCode,
         nodes: TSESTree.Node[],
         range: TSESTree.Range
@@ -71,21 +85,19 @@ class Comments {
         return items;
     }
 
-    static preservesComments(
-        source: SourceCode,
-        node: TSESTree.Node,
-        keptRanges: readonly TSESTree.Range[]
-    ): boolean {
-        return source
-            .getCommentsInside(node)
-            .every(({ range }) =>
-                keptRanges.some((keptRange) =>
-                    Comments.#isInRange(range, keptRange)
-                )
-            );
+    static stringify(comments: TSESTree.Comment[], source: SourceCode): string {
+        const newline = source.text.includes("\r\n") ? "\r\n" : "\n";
+
+        return comments
+            .map(
+                (comment) =>
+                    source.getText(comment) +
+                    (comment.type === AST_TOKEN_TYPES.Line ? newline : " ")
+            )
+            .join("");
     }
 
-    static stringifyCommentedNodes(
+    static stringifyNodes(
         source: SourceCode,
         items: CommentedNode[],
         brackets = "{}",
@@ -143,21 +155,6 @@ class Comments {
         return `${brackets[0]}${newline}${lines.join(newline)}${newline}${
             brackets[1]
         }`;
-    }
-
-    static stringifyComments(
-        comments: TSESTree.Comment[],
-        source: SourceCode
-    ): string {
-        const newline = source.text.includes("\r\n") ? "\r\n" : "\n";
-
-        return comments
-            .map(
-                (comment) =>
-                    source.getText(comment) +
-                    (comment.type === AST_TOKEN_TYPES.Line ? newline : " ")
-            )
-            .join("");
     }
 
     static #isInRange(inner: TSESTree.Range, outer: TSESTree.Range): boolean {

@@ -40,7 +40,7 @@ const sortExports = createRule({
                     return;
                 }
 
-                const items = Comments.groupNodesWithComments(
+                const items = Comments.groupWithNodes(
                     source,
                     node.specifiers,
                     range
@@ -54,7 +54,7 @@ const sortExports = createRule({
                     fix: (fixer) =>
                         fixer.replaceTextRange(
                             range,
-                            Comments.stringifyCommentedNodes(source, reordered)
+                            Comments.stringifyNodes(source, reordered)
                         ),
                     messageId: "sortExports",
                     node,

@@ -75,7 +75,7 @@ const groupExports = createRule({
                     (comment) => comment.loc.start.line === node.loc.end.line
                 );
 
-            const items = Comments.groupNodesWithComments(
+            const items = Comments.groupWithNodes(
                 source,
                 node.specifiers,
                 listRange
@@ -191,7 +191,7 @@ const groupExports = createRule({
                 items[items.length - 1].trailing.push(...pending);
             }
 
-            let list = Comments.stringifyCommentedNodes(source, items);
+            let list = Comments.stringifyNodes(source, items);
 
             if (isEmpty(items) && !isEmpty(pending)) {
                 list = `{\n${pending

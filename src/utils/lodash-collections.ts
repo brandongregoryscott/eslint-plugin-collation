@@ -194,7 +194,7 @@ function collectionChecks(
         kept: TSESTree.Range[],
         replacement?: (name: string) => string
     ) {
-        const commentsSafe = Comments.preservesComments(source, node, kept);
+        const commentsSafe = Comments.areWithinRanges(source, node, kept);
 
         const fix =
             replacement == null
