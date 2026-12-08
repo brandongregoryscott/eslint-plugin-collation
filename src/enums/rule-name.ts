@@ -8,6 +8,7 @@ enum RuleName {
     NoInlineExport = "no-inline-export",
     NoInlineObjectType = "no-inline-object-type",
     NoJsxReturningHelpers = "no-jsx-returning-helpers",
+    PreferConditionalRender = "prefer-conditional-render",
     PreferImport = "prefer-import",
     PreferLodash = "prefer-lodash",
     PreferNativePrivateSyntax = "prefer-native-private-syntax",

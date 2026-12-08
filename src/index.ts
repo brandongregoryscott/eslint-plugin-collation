@@ -10,6 +10,7 @@ import { noDestructuredPropsParameter } from "./rules/no-destructured-props-para
 import { noInlineExport } from "./rules/no-inline-export";
 import { noInlineObjectType } from "./rules/no-inline-object-type";
 import { noJsxReturningHelpers } from "./rules/no-jsx-returning-helpers";
+import { preferConditionalRender } from "./rules/prefer-conditional-render";
 import { preferImport } from "./rules/prefer-import";
 import { preferLodash, PREFER_LODASH_METHODS } from "./rules/prefer-lodash";
 import { preferNativePrivateSyntax } from "./rules/prefer-native-private-syntax";
@@ -84,6 +85,7 @@ const rules = {
     [RuleName.NoInlineExport]: noInlineExport,
     [RuleName.NoInlineObjectType]: noInlineObjectType,
     [RuleName.NoJsxReturningHelpers]: noJsxReturningHelpers,
+    [RuleName.PreferConditionalRender]: preferConditionalRender,
     [RuleName.PreferImport]: preferImport,
     [RuleName.PreferLodash]: preferLodash,
     [RuleName.PreferNativePrivateSyntax]: preferNativePrivateSyntax,
