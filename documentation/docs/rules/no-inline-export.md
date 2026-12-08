@@ -1,5 +1,7 @@
 # No Inline Export
 
+[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/no-inline-export.ts)
+
 ## Name
 
 `no-inline-export`

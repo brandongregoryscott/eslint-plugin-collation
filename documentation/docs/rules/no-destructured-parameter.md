@@ -1,5 +1,7 @@
 # No Destructured Parameter
 
+[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/no-destructured-parameter.ts)
+
 ## Name
 
 `no-destructured-parameter`

@@ -1,5 +1,7 @@
 # Prefer Import
 
+[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/prefer-import.ts)
+
 ## Name
 
 `prefer-import`

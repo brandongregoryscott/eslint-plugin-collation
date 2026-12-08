@@ -1,5 +1,7 @@
 # Prefer Native Private Syntax
 
+[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/prefer-native-private-syntax.ts)
+
 ## Name
 
 `prefer-native-private-syntax`

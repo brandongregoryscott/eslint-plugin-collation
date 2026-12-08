@@ -1,5 +1,7 @@
 # Prefer Lodash
 
+[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/prefer-lodash.ts)
+
 ## Name
 
 `prefer-lodash`

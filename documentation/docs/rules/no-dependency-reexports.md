@@ -1,5 +1,7 @@
 # No Dependency Re-exports
 
+[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/no-dependency-reexports.ts)
+
 ## Name
 
 `no-dependency-reexports`

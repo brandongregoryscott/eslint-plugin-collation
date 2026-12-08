@@ -1,5 +1,7 @@
 # Group Exports
 
+[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/group-exports.ts)
+
 ## Name
 
 `group-exports`
