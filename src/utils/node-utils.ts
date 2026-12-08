@@ -181,6 +181,12 @@ function isJSXIdentifier(
     return node?.type === AST_NODE_TYPES.JSXIdentifier;
 }
 
+function isJSXSpreadAttribute(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.JSXSpreadAttribute {
+    return node?.type === AST_NODE_TYPES.JSXSpreadAttribute;
+}
+
 function isLiteral(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.Literal {
@@ -465,6 +471,7 @@ export {
     isJSXExpressionContainer,
     isJSXFragment,
     isJSXIdentifier,
+    isJSXSpreadAttribute,
     isLiteral,
     isLogicalExpression,
     isMemberExpression,

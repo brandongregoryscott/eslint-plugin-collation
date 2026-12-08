@@ -5,16 +5,22 @@ import { AST_NODE_TYPES, ASTUtils } from "@typescript-eslint/utils";
 import { RuleName } from "../enums/rule-name";
 import { preservesComments } from "../utils/node-comment-utils";
 import {
+    isBinaryExpression,
+    isCallExpression,
+    isChainExpression,
     isConditionalExpression,
     isIdentifier,
     isJSXElement,
     isJSXExpressionContainer,
     isJSXFragment,
     isJSXIdentifier,
+    isJSXSpreadAttribute,
     isLiteral,
     isLogicalExpression,
+    isMemberExpression,
     isReturnStatement,
     isTSExpressionWrapper,
+    isUnaryExpression,
     isVariableDeclarator,
 } from "../utils/node-utils";
 import { ReactComponentDetector } from "../utils/react-component-detector";
@@ -135,8 +141,7 @@ const preferConditionalRender = createRule({
                         !SPECIAL_CHILD_TAGS.test(name.name) &&
                         !attributes.some(
                             (attribute) =>
-                                attribute.type ===
-                                    AST_NODE_TYPES.JSXSpreadAttribute ||
+                                isJSXSpreadAttribute(attribute) ||
                                 (isJSXIdentifier(attribute.name) &&
                                     attribute.name.name ===
                                         "dangerouslySetInnerHTML")
@@ -219,13 +224,13 @@ const preferConditionalRender = createRule({
 
                 const testText = sourceCode.getText(test);
                 const simpleTest =
-                    test.type === AST_NODE_TYPES.BinaryExpression ||
-                    test.type === AST_NODE_TYPES.CallExpression ||
-                    test.type === AST_NODE_TYPES.ChainExpression ||
-                    test.type === AST_NODE_TYPES.Identifier ||
-                    test.type === AST_NODE_TYPES.Literal ||
-                    test.type === AST_NODE_TYPES.MemberExpression ||
-                    test.type === AST_NODE_TYPES.UnaryExpression;
+                    isBinaryExpression(test) ||
+                    isCallExpression(test) ||
+                    isChainExpression(test) ||
+                    isIdentifier(test) ||
+                    isLiteral(test) ||
+                    isMemberExpression(test) ||
+                    isUnaryExpression(test);
                 const left =
                     simpleTest && !ASTUtils.isParenthesized(test, sourceCode)
                         ? testText
