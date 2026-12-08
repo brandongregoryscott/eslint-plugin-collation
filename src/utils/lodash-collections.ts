@@ -10,8 +10,8 @@ import isEmpty from "lodash/isEmpty";
 import isNumber from "lodash/isNumber";
 import last from "lodash/last";
 import { descendants } from "./ast";
+import { Comments } from "./comments";
 import { lodashImports } from "./lodash-import";
-import { preservesComments } from "./node-comment-utils";
 import {
     isArrayExpression,
     isArrowFunctionExpression,
@@ -194,7 +194,7 @@ function collectionChecks(
         kept: TSESTree.Range[],
         replacement?: (name: string) => string
     ) {
-        const commentsSafe = preservesComments(source, node, kept);
+        const commentsSafe = Comments.preservesComments(source, node, kept);
 
         const fix =
             replacement == null

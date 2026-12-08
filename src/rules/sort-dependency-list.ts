@@ -2,10 +2,7 @@ import type { TSESTree } from "@typescript-eslint/utils";
 import isEqual from "lodash/isEqual";
 import orderBy from "lodash/orderBy";
 import { RuleName } from "../enums/rule-name";
-import {
-    stringifyCommentedNodes,
-    groupNodesWithComments,
-} from "../utils/node-comment-utils";
+import { Comments } from "../utils/comments";
 import {
     isArrayExpression,
     isIdentifier,
@@ -37,7 +34,7 @@ const sortDependencyList = createRule({
                     return;
                 }
 
-                const items = groupNodesWithComments(
+                const items = Comments.groupNodesWithComments(
                     source,
                     list.elements.filter((element) => element != null),
                     list.range
@@ -57,7 +54,11 @@ const sortDependencyList = createRule({
                     fix: (fixer) =>
                         fixer.replaceText(
                             list,
-                            stringifyCommentedNodes(source, sorted, "[]")
+                            Comments.stringifyCommentedNodes(
+                                source,
+                                sorted,
+                                "[]"
+                            )
                         ),
                     messageId: "sortDependencyList",
                     node: list,

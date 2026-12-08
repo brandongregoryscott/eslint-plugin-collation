@@ -2,13 +2,10 @@ import type { TSESTree } from "@typescript-eslint/utils";
 import isEmpty from "lodash/isEmpty";
 import last from "lodash/last";
 import sortBy from "lodash/sortBy";
-import type { CommentedNode } from "../utils/node-comment-utils";
+import type { CommentedNode } from "../utils/comments";
 import { RuleName } from "../enums/rule-name";
 import { exportListRange } from "../utils/ast";
-import {
-    stringifyCommentedNodes,
-    groupNodesWithComments,
-} from "../utils/node-comment-utils";
+import { Comments } from "../utils/comments";
 import { isExportNamedDeclaration } from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
 
@@ -78,7 +75,7 @@ const groupExports = createRule({
                     (comment) => comment.loc.start.line === node.loc.end.line
                 );
 
-            const items = groupNodesWithComments(
+            const items = Comments.groupNodesWithComments(
                 source,
                 node.specifiers,
                 listRange
@@ -194,7 +191,7 @@ const groupExports = createRule({
                 items[items.length - 1].trailing.push(...pending);
             }
 
-            let list = stringifyCommentedNodes(source, items);
+            let list = Comments.stringifyCommentedNodes(source, items);
 
             if (isEmpty(items) && !isEmpty(pending)) {
                 list = `{\n${pending

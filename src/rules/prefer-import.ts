@@ -4,13 +4,9 @@ import isEmpty from "lodash/isEmpty";
 import kebabCase from "lodash/kebabCase";
 import last from "lodash/last";
 import { minimatch } from "minimatch";
-import type { CommentedNode } from "../utils/node-comment-utils";
+import type { CommentedNode } from "../utils/comments";
 import { RuleName } from "../enums/rule-name";
-import {
-    stringifyComments,
-    stringifyCommentedNodes,
-    groupNodesWithComments,
-} from "../utils/node-comment-utils";
+import { Comments } from "../utils/comments";
 import {
     isIdentifier,
     isImportDeclaration,
@@ -100,7 +96,9 @@ const preferImport = createRule<
 
             if (group.rule.replaceAsDefault !== true) {
                 return [
-                    `import ${typeOnly ? "type " : ""}${stringifyCommentedNodes(
+                    `import ${
+                        typeOnly ? "type " : ""
+                    }${Comments.stringifyCommentedNodes(
                         source,
                         group.items
                     )} from '${group.module}';`,
@@ -112,7 +110,7 @@ const preferImport = createRule<
                 const inside = source.getCommentsInside(specifier);
                 const comments = [...item.leading, ...inside];
 
-                const prefix = stringifyComments(comments, source);
+                const prefix = Comments.stringifyComments(comments, source);
 
                 const tail = item.trailing
                     .map((comment) => ` ${source.getText(comment)} `)
@@ -127,7 +125,7 @@ const preferImport = createRule<
         function planReplacements(node: TSESTree.ImportDeclaration) {
             const rules = asArray(options[String(node.source.value)]);
             const specifiers = node.specifiers.filter(isImportSpecifier);
-            const items = groupNodesWithComments(
+            const items = Comments.groupNodesWithComments(
                 source,
                 specifiers,
                 node.range
@@ -211,7 +209,7 @@ const preferImport = createRule<
             const parts = other.map((specifier) => source.getText(specifier));
 
             if (!isEmpty(remaining)) {
-                parts.push(stringifyCommentedNodes(source, remaining));
+                parts.push(Comments.stringifyCommentedNodes(source, remaining));
             }
 
             return `import ${

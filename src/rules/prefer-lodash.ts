@@ -7,9 +7,9 @@ import isEmpty from "lodash/isEmpty";
 import isNumber from "lodash/isNumber";
 import isString from "lodash/isString";
 import { RuleName } from "../enums/rule-name";
+import { Comments } from "../utils/comments";
 import { collectionChecks } from "../utils/lodash-collections";
 import { lodashImports } from "../utils/lodash-import";
-import { preservesComments } from "../utils/node-comment-utils";
 import {
     isArrayExpression,
     isArrowFunctionExpression,
@@ -213,7 +213,11 @@ const preferLodash = createRule<
                 keptRanges.push(mapper.node.range);
             }
 
-            const commentsSafe = preservesComments(source, node, keptRanges);
+            const commentsSafe = Comments.preservesComments(
+                source,
+                node,
+                keptRanges
+            );
 
             context.report({
                 data: {

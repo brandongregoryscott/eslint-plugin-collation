@@ -3,7 +3,7 @@ import type { RuleFixer } from "@typescript-eslint/utils/ts-eslint";
 import type { Type } from "typescript";
 import { AST_NODE_TYPES, ASTUtils } from "@typescript-eslint/utils";
 import { RuleName } from "../enums/rule-name";
-import { preservesComments } from "../utils/node-comment-utils";
+import { Comments } from "../utils/comments";
 import {
     isBinaryExpression,
     isCallExpression,
@@ -212,7 +212,7 @@ const preferConditionalRender = createRule({
                 };
 
                 if (
-                    !preservesComments(sourceCode, node, [
+                    !Comments.preservesComments(sourceCode, node, [
                         test.range,
                         consequent.range,
                     ])
