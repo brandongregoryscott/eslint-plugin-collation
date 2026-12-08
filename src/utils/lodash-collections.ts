@@ -11,6 +11,7 @@ import isNumber from "lodash/isNumber";
 import last from "lodash/last";
 import { descendants } from "./ast";
 import { lodashImports } from "./lodash-import";
+import { preservesComments } from "./node-comment-utils";
 import {
     isArrayExpression,
     isArrowFunctionExpression,
@@ -193,13 +194,7 @@ function collectionChecks(
         kept: TSESTree.Range[],
         replacement?: (name: string) => string
     ) {
-        const commentsSafe = source
-            .getCommentsInside(node)
-            .every(({ range: [commentStart, commentEnd] }) =>
-                kept.some(
-                    ([start, end]) => commentStart >= start && commentEnd <= end
-                )
-            );
+        const commentsSafe = preservesComments(source, node, kept);
 
         const fix =
             replacement == null

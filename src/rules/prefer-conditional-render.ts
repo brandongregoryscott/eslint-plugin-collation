@@ -3,11 +3,9 @@ import type { RuleFixer } from "@typescript-eslint/utils/ts-eslint";
 import type { Type } from "typescript";
 import { AST_NODE_TYPES, ASTUtils } from "@typescript-eslint/utils";
 import { RuleName } from "../enums/rule-name";
+import { preservesComments } from "../utils/node-comment-utils";
 import {
-    isArrowFunctionExpression,
     isConditionalExpression,
-    isFunctionDeclaration,
-    isFunctionExpression,
     isIdentifier,
     isJSXElement,
     isJSXExpressionContainer,
@@ -157,19 +155,10 @@ const preferConditionalRender = createRule({
                 fn = sourceCode
                     .getAncestors(parent)
                     .reverse()
-                    .find(
-                        (ancestor) =>
-                            isArrowFunctionExpression(ancestor) ||
-                            isFunctionDeclaration(ancestor) ||
-                            isFunctionExpression(ancestor)
-                    );
+                    .find(ASTUtils.isFunction);
             }
 
-            if (
-                !isArrowFunctionExpression(fn) &&
-                !isFunctionDeclaration(fn) &&
-                !isFunctionExpression(fn)
-            ) {
+            if (!ASTUtils.isFunction(fn)) {
                 return undefined;
             }
 
@@ -216,17 +205,13 @@ const preferConditionalRender = createRule({
                     messageId: "preferConditionalRender" as const,
                     node,
                 };
-                const [testStart, testEnd] = test.range;
-                const [consequentStart, consequentEnd] = consequent.range;
-                const hasCommentsToPreserve = sourceCode
-                    .getCommentsInside(node)
-                    .some(
-                        ({ range: [start, end] }) =>
-                            (start < testStart || end > testEnd) &&
-                            (start < consequentStart || end > consequentEnd)
-                    );
 
-                if (hasCommentsToPreserve) {
+                if (
+                    !preservesComments(sourceCode, node, [
+                        test.range,
+                        consequent.range,
+                    ])
+                ) {
                     context.report(report);
 
                     return;

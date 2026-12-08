@@ -66,6 +66,18 @@ function groupNodesWithComments(
     return items;
 }
 
+function preservesComments(
+    source: SourceCode,
+    node: TSESTree.Node,
+    keptRanges: readonly TSESTree.Range[]
+): boolean {
+    return source
+        .getCommentsInside(node)
+        .every(({ range }) =>
+            keptRanges.some((keptRange) => isInRange(range, keptRange))
+        );
+}
+
 function stringifyComments(
     comments: TSESTree.Comment[],
     source: SourceCode
@@ -148,4 +160,9 @@ function isInRange(inner: TSESTree.Range, outer: TSESTree.Range): boolean {
 }
 
 export type { CommentedNode };
-export { groupNodesWithComments, stringifyCommentedNodes, stringifyComments };
+export {
+    groupNodesWithComments,
+    preservesComments,
+    stringifyCommentedNodes,
+    stringifyComments,
+};
