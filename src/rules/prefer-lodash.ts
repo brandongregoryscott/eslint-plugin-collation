@@ -7,6 +7,7 @@ import isEmpty from "lodash/isEmpty";
 import isNumber from "lodash/isNumber";
 import isString from "lodash/isString";
 import { RuleName } from "../enums/rule-name";
+import { Comments } from "../utils/comments";
 import { collectionChecks } from "../utils/lodash-collections";
 import { lodashImports } from "../utils/lodash-import";
 import {
@@ -202,36 +203,32 @@ const preferLodash = createRule<
                 return fixes;
             };
 
-            const kept = args.flatMap((argument) =>
+            const keptRanges = args.flatMap((argument) =>
                 isString(argument)
                     ? []
-                    : ["node" in argument ? argument.node : argument]
+                    : [("node" in argument ? argument.node : argument).range]
             );
 
             if (mapper != null) {
-                kept.push(mapper.node);
+                keptRanges.push(mapper.node.range);
             }
 
-            const preservesComments = source
-                .getCommentsInside(node)
-                .every(({ range: [commentStart, commentEnd] }) =>
-                    kept.some(
-                        ({ range: [argumentStart, argumentEnd] }) =>
-                            commentStart >= argumentStart &&
-                            commentEnd <= argumentEnd
-                    )
-                );
+            const commentsSafe = Comments.areWithinRanges(
+                source,
+                node,
+                keptRanges
+            );
 
             context.report({
                 data: {
                     method,
                     review: canFix ? "" : reviewFor(method, mapper),
                 },
-                fix: canFix && preservesComments ? fix : undefined,
+                fix: canFix && commentsSafe ? fix : undefined,
                 messageId: "preferLodash",
                 node,
                 suggest:
-                    !canFix && canSuggest && preservesComments
+                    !canFix && canSuggest && commentsSafe
                         ? [
                               {
                                   data: { method },

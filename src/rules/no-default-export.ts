@@ -1,7 +1,7 @@
 import isEmpty from "lodash/isEmpty";
 import { RuleName } from "../enums/rule-name";
 import { declarationNames } from "../utils/ast";
-import { stringifyComments } from "../utils/node-comment-utils";
+import { Comments } from "../utils/comments";
 import {
     isExportNamedDeclaration,
     isIdentifier,
@@ -49,7 +49,7 @@ const noDefaultExport = createRule({
                                         comment.range[1] <= declarationStart
                                 );
 
-                            const prefix = stringifyComments(comments, source);
+                            const prefix = Comments.stringify(comments, source);
 
                             return [
                                 fixer.insertTextBefore(

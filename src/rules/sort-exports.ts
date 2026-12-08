@@ -3,10 +3,7 @@ import isEqual from "lodash/isEqual";
 import orderBy from "lodash/orderBy";
 import { RuleName } from "../enums/rule-name";
 import { exportListRange } from "../utils/ast";
-import {
-    stringifyCommentedNodes,
-    groupNodesWithComments,
-} from "../utils/node-comment-utils";
+import { Comments } from "../utils/comments";
 import { isIdentifier } from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
 
@@ -43,7 +40,7 @@ const sortExports = createRule({
                     return;
                 }
 
-                const items = groupNodesWithComments(
+                const items = Comments.groupWithNodes(
                     source,
                     node.specifiers,
                     range
@@ -57,7 +54,7 @@ const sortExports = createRule({
                     fix: (fixer) =>
                         fixer.replaceTextRange(
                             range,
-                            stringifyCommentedNodes(source, reordered)
+                            Comments.stringifyNodes(source, reordered)
                         ),
                     messageId: "sortExports",
                     node,
