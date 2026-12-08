@@ -1,4 +1,5 @@
 import type { TSESTree } from "@typescript-eslint/utils";
+import type { RuleFixer } from "@typescript-eslint/utils/ts-eslint";
 import type { Type } from "typescript";
 import { AST_NODE_TYPES, ASTUtils } from "@typescript-eslint/utils";
 import { RuleName } from "../enums/rule-name";
@@ -20,6 +21,8 @@ import {
 } from "../utils/node-utils";
 import { ReactComponentDetector } from "../utils/react-component-detector";
 import { createRule } from "../utils/rule-utils";
+
+type RenderContext = "componentReturn" | "jsxChild";
 
 const BOOLEAN_OPERATORS = new Set([
     "!=",
@@ -105,27 +108,29 @@ const preferConditionalRender = createRule({
             }
         }
 
-        function isRenderContext(node: TSESTree.Node): boolean {
+        function getRenderContext(
+            node: TSESTree.Node
+        ): RenderContext | undefined {
             const { parent } = node;
 
             if (
                 (isConditionalExpression(parent) && parent.test !== node) ||
                 (isLogicalExpression(parent) && parent.right === node)
             ) {
-                return isRenderContext(parent);
+                return getRenderContext(parent);
             }
 
             if (isJSXExpressionContainer(parent)) {
                 const container = parent.parent;
 
                 if (isJSXFragment(container)) {
-                    return true;
+                    return "jsxChild";
                 }
 
                 if (isJSXElement(container)) {
                     const { attributes, name } = container.openingElement;
 
-                    return (
+                    if (
                         isJSXIdentifier(name) &&
                         name.name !== "this" &&
                         /^[a-z]/u.test(name.name) &&
@@ -138,8 +143,12 @@ const preferConditionalRender = createRule({
                                     attribute.name.name ===
                                         "dangerouslySetInnerHTML")
                         )
-                    );
+                    ) {
+                        return "jsxChild";
+                    }
                 }
+
+                return undefined;
             }
 
             let fn = parent;
@@ -161,12 +170,12 @@ const preferConditionalRender = createRule({
                 !isFunctionDeclaration(fn) &&
                 !isFunctionExpression(fn)
             ) {
-                return false;
+                return undefined;
             }
 
             const declaration = fn.parent;
 
-            return (
+            if (
                 fn.returnType == null &&
                 !isTSExpressionWrapper(declaration) &&
                 !(
@@ -177,7 +186,11 @@ const preferConditionalRender = createRule({
                 (fn.body === node || isReturnStatement(parent)) &&
                 (react.isComponent(fn) ||
                     react.isComponentRenderMember(fn.parent))
-            );
+            ) {
+                return "componentReturn";
+            }
+
+            return undefined;
         }
 
         return {
@@ -188,12 +201,21 @@ const preferConditionalRender = createRule({
                     !isLiteral(alternate) ||
                     alternate.value !== null ||
                     (!isJSXElement(consequent) && !isJSXFragment(consequent)) ||
-                    !isSafeCondition(test) ||
-                    !isRenderContext(node)
+                    !isSafeCondition(test)
                 ) {
                     return;
                 }
 
+                const renderContext = getRenderContext(node);
+
+                if (renderContext == null) {
+                    return;
+                }
+
+                const report = {
+                    messageId: "preferConditionalRender" as const,
+                    node,
+                };
                 const [testStart, testEnd] = test.range;
                 const [consequentStart, consequentEnd] = consequent.range;
                 const hasCommentsToPreserve = sourceCode
@@ -203,6 +225,13 @@ const preferConditionalRender = createRule({
                             (start < testStart || end > testEnd) &&
                             (start < consequentStart || end > consequentEnd)
                     );
+
+                if (hasCommentsToPreserve) {
+                    context.report(report);
+
+                    return;
+                }
+
                 const testText = sourceCode.getText(test);
                 const simpleTest =
                     test.type === AST_NODE_TYPES.BinaryExpression ||
@@ -217,23 +246,21 @@ const preferConditionalRender = createRule({
                         ? testText
                         : `(${testText})`;
 
+                const fix = (fixer: RuleFixer) =>
+                    fixer.replaceText(
+                        node,
+                        `${left} && ${sourceCode.getText(consequent)}`
+                    );
+
+                if (renderContext === "jsxChild") {
+                    context.report({ ...report, fix });
+
+                    return;
+                }
+
                 context.report({
-                    messageId: "preferConditionalRender",
-                    node,
-                    suggest: hasCommentsToPreserve
-                        ? []
-                        : [
-                              {
-                                  fix: (fixer) =>
-                                      fixer.replaceText(
-                                          node,
-                                          `${left} && ${sourceCode.getText(
-                                              consequent
-                                          )}`
-                                      ),
-                                  messageId: "useLogicalAnd",
-                              },
-                          ],
+                    ...report,
+                    suggest: [{ fix, messageId: "useLogicalAnd" }],
                 });
             },
         };
@@ -244,6 +271,7 @@ const preferConditionalRender = createRule({
             description:
                 "Prefer logical AND for JSX conditional rendering when falsy values render nothing.",
         },
+        fixable: "code",
         hasSuggestions: true,
         messages: {
             preferConditionalRender:

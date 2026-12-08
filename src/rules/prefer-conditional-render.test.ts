@@ -17,108 +17,121 @@ const typed = {
 ruleTester.run("prefer-conditional-render", preferConditionalRender, {
     invalid: [
         ...[
-            [
-                "<nav>{links.length > 0 ? <Link /> : null}</nav>",
-                "<nav>{links.length > 0 && <Link />}</nav>",
+            {
+                expected: "<nav>{links.length > 0 && <Link />}</nav>",
+                input: "<nav>{links.length > 0 ? <Link /> : null}</nav>",
+            },
+            {
+                expected: "<>{!hidden && <><Link /></>}</>",
+                input: "<>{!hidden ? <><Link /></> : (null)}</>",
+            },
+            {
+                expected:
+                    "<main>{enabled ? ((!!ready || count > 0) && <Link />) : <Fallback />}</main>",
+                input: "<main>{enabled ? (!!ready || count > 0 ? <Link /> : null) : <Fallback />}</main>",
+            },
+            {
+                expected: "<main>{(enabled ?? (!!ready && <Link />))}</main>",
+                input: "<main>{(enabled ?? (!!ready ? (<Link />) : null))}</main>",
+            },
+            {
+                expected: "<main>{(count || !!ready) && <Link />}</main>",
+                input: "<main>{(count || !!ready) ? <Link /> : null}</main>",
+            },
+            {
+                ...typed,
+                expected:
+                    "declare const ready: boolean | undefined; <div>{ready && <Link />}</div>;",
+                input: "declare const ready: boolean | undefined; <div>{ready ? <Link /> : null}</div>;",
+            },
+            {
+                expected: null,
+                input: "<div>{!!ready ? <Link /> : /* otherwise */ null}</div>",
+            },
+        ].map(({ expected, input, ...options }) => ({
+            ...options,
+            code: input,
+            errors: [
+                {
+                    messageId: "preferConditionalRender" as const,
+                    suggestions: null,
+                },
             ],
-            [
-                "<>{!hidden ? <><Link /></> : (null)}</>",
-                "<>{!hidden && <><Link /></>}</>",
-            ],
-            [
-                "const View = () => !!ready ? <Link /> : null;",
-                "const View = () => !!ready && <Link />;",
-            ],
-            [
-                "import { Component } from 'react'; class View extends Component { render() { return !!ready ? <Link /> : null; } }",
-                "import { Component } from 'react'; class View extends Component { render() { return !!ready && <Link />; } }",
-            ],
-            [
-                "<main>{enabled ? (!!ready || count > 0 ? <Link /> : null) : <Fallback />}</main>",
-                "<main>{enabled ? ((!!ready || count > 0) && <Link />) : <Fallback />}</main>",
-            ],
-            [
-                "<main>{(enabled ?? (!!ready ? (<Link />) : null))}</main>",
-                "<main>{(enabled ?? (!!ready && <Link />))}</main>",
-            ],
-            [
-                "<main>{(count || !!ready) ? <Link /> : null}</main>",
-                "<main>{(count || !!ready) && <Link />}</main>",
-            ],
-        ].map(([code, output]) => ({
-            code,
+            output: expected,
+        })),
+        ...[
+            {
+                expected: "const View = () => !!ready && <Link />;",
+                input: "const View = () => !!ready ? <Link /> : null;",
+            },
+            {
+                expected:
+                    "import { Component } from 'react'; class View extends Component { render() { return !!ready && <Link />; } }",
+                input: "import { Component } from 'react'; class View extends Component { render() { return !!ready ? <Link /> : null; } }",
+            },
+        ].map(({ expected, input }) => ({
+            code: input,
             errors: [
                 {
                     messageId: "preferConditionalRender" as const,
                     suggestions: [
-                        { messageId: "useLogicalAnd" as const, output },
-                    ],
-                },
-            ],
-            output: null,
-        })),
-        {
-            ...typed,
-            code: "declare const ready: boolean | undefined; <div>{ready ? <Link /> : null}</div>;",
-            errors: [
-                {
-                    messageId: "preferConditionalRender",
-                    suggestions: [
                         {
-                            messageId: "useLogicalAnd",
-                            output: "declare const ready: boolean | undefined; <div>{ready && <Link />}</div>;",
+                            messageId: "useLogicalAnd" as const,
+                            output: expected,
                         },
                     ],
                 },
             ],
             output: null,
-        },
-        {
-            code: "<div>{!!ready ? <Link /> : /* otherwise */ null}</div>",
-            errors: [
-                {
-                    messageId: "preferConditionalRender",
-                    suggestions: null,
-                },
-            ],
-            output: null,
-        },
+        })),
     ],
     valid: [
-        "const value = count > 0 ? count : null;",
-        "const value = !!ready ? <Link /> : null;",
-        "function makeValue() { return !!ready ? <Link /> : null; }",
-        "function View(): JSX.Element | null { return !!ready ? <Link /> : null; }",
-        "const View: () => JSX.Element | null = () => !!ready ? <Link /> : null;",
-        "const View = () => (!!ready ? <Link /> : null) satisfies JSX.Element | null;",
-        "const View = () => { const callback = () => !!ready ? <Link /> : null; return <div>{callback()}</div>; };",
-        "<div>{!!ready ? value : null}</div>",
-        "<div>{!!ready ? <Link /> : undefined}</div>",
-        "<div>{!!ready ? <Link /> : <Fallback />}</div>",
-        "<Panel content={!!ready ? <Link /> : null} />",
-        "<Panel>{!!ready ? <Link /> : null}</Panel>",
-        "<UI.Panel>{!!ready ? <Link /> : null}</UI.Panel>",
-        "<textarea>{!!ready ? <Link /> : null}</textarea>",
-        "<title>{!!ready ? <Link /> : null}</title>",
-        "<input>{!!ready ? <Link /> : null}</input>",
-        "<div dangerouslySetInnerHTML={html}>{!!ready ? <Link /> : null}</div>",
-        "<div {...props}>{!!ready ? <Link /> : null}</div>",
-        "<div>{String(!!ready ? <Link /> : null)}</div>",
-        "<div>{(!!ready ? <Link /> : null) ?? <Fallback />}</div>",
-        "<div>{count ? <Link /> : null}</div>",
-        "<div>{0 ? <Link /> : null}</div>",
-        "<div>{NaN ? <Link /> : null}</div>",
-        "<div>{count && !!ready ? <Link /> : null}</div>",
-        "<div>{!!ready || count ? <Link /> : null}</div>",
-        "<div>{count ?? false ? <Link /> : null}</div>",
-        "<div>{(count as unknown as boolean) ? <Link /> : null}</div>",
+        { input: "const value = count > 0 ? count : null;" },
+        { input: "const value = !!ready ? <Link /> : null;" },
+        { input: "function makeValue() { return !!ready ? <Link /> : null; }" },
         {
-            ...typed,
-            code: "declare const ready: boolean | number; <div>{ready ? <Link /> : null}</div>;",
+            input: "function View(): JSX.Element | null { return !!ready ? <Link /> : null; }",
+        },
+        {
+            input: "const View: () => JSX.Element | null = () => !!ready ? <Link /> : null;",
+        },
+        {
+            input: "const View = () => (!!ready ? <Link /> : null) satisfies JSX.Element | null;",
+        },
+        {
+            input: "const View = () => { const callback = () => !!ready ? <Link /> : null; return <div>{callback()}</div>; };",
+        },
+        { input: "<div>{!!ready ? value : null}</div>" },
+        { input: "<div>{!!ready ? <Link /> : undefined}</div>" },
+        { input: "<div>{!!ready ? <Link /> : <Fallback />}</div>" },
+        { input: "<Panel content={!!ready ? <Link /> : null} />" },
+        { input: "<Panel>{!!ready ? <Link /> : null}</Panel>" },
+        { input: "<UI.Panel>{!!ready ? <Link /> : null}</UI.Panel>" },
+        { input: "<textarea>{!!ready ? <Link /> : null}</textarea>" },
+        { input: "<title>{!!ready ? <Link /> : null}</title>" },
+        { input: "<input>{!!ready ? <Link /> : null}</input>" },
+        {
+            input: "<div dangerouslySetInnerHTML={html}>{!!ready ? <Link /> : null}</div>",
+        },
+        { input: "<div {...props}>{!!ready ? <Link /> : null}</div>" },
+        { input: "<div>{String(!!ready ? <Link /> : null)}</div>" },
+        { input: "<div>{(!!ready ? <Link /> : null) ?? <Fallback />}</div>" },
+        { input: "<div>{count ? <Link /> : null}</div>" },
+        { input: "<div>{0 ? <Link /> : null}</div>" },
+        { input: "<div>{NaN ? <Link /> : null}</div>" },
+        { input: "<div>{count && !!ready ? <Link /> : null}</div>" },
+        { input: "<div>{!!ready || count ? <Link /> : null}</div>" },
+        { input: "<div>{count ?? false ? <Link /> : null}</div>" },
+        {
+            input: "<div>{(count as unknown as boolean) ? <Link /> : null}</div>",
         },
         {
             ...typed,
-            code: "declare const ready: any; <div>{ready ? <Link /> : null}</div>;",
+            input: "declare const ready: boolean | number; <div>{ready ? <Link /> : null}</div>;",
         },
-    ],
+        {
+            ...typed,
+            input: "declare const ready: any; <div>{ready ? <Link /> : null}</div>;",
+        },
+    ].map(({ input, ...options }) => ({ ...options, code: input })),
 });

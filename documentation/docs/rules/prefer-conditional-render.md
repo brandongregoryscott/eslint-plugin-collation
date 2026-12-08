@@ -12,7 +12,7 @@ Comparisons and negations work with syntax alone. When TypeScript type informati
 
 JSX props and direct children of custom components keep their original values because a component can distinguish `false` from `null`. The rule also skips DOM elements with special child handling, such as `<textarea>`, and elements whose attributes set or could supply `dangerouslySetInnerHTML`.
 
-Enable the rule with `"collation/prefer-conditional-render": "warn"`. ESLint editors can offer the rewrite as a suggestion. A component's inferred return type can change when the rewrite replaces a `null` result with `false`.
+Enable the rule with `"collation/prefer-conditional-render": "warn"`. ESLint's `--fix` rewrites eligible JSX children. Component returns get an editor suggestion because the rewrite can change the inferred return type by replacing a `null` result with `false`. The rule reports without a fix when rewriting would remove a comment.
 
 ## Example
 
