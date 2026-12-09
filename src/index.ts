@@ -14,6 +14,7 @@ import { preferConditionalRender } from "./rules/prefer-conditional-render";
 import { preferImport } from "./rules/prefer-import";
 import { preferLodash, PREFER_LODASH_METHODS } from "./rules/prefer-lodash";
 import { preferNativePrivateSyntax } from "./rules/prefer-native-private-syntax";
+import { primaryExportMatchesFilename } from "./rules/primary-export-matches-filename";
 import { singleComponentPerModule } from "./rules/single-component-per-module";
 import { sortDependencyList } from "./rules/sort-dependency-list";
 import { sortExports } from "./rules/sort-exports";
@@ -89,6 +90,7 @@ const rules = {
     [RuleName.PreferImport]: preferImport,
     [RuleName.PreferLodash]: preferLodash,
     [RuleName.PreferNativePrivateSyntax]: preferNativePrivateSyntax,
+    [RuleName.PrimaryExportMatchesFilename]: primaryExportMatchesFilename,
     [RuleName.SingleComponentPerModule]: singleComponentPerModule,
     [RuleName.SortDependencyList]: sortDependencyList,
     [RuleName.SortExports]: sortExports,
