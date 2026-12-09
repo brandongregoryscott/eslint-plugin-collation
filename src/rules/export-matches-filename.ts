@@ -27,7 +27,7 @@ const BINDING_NAME = /^[$_\p{ID_Start}][$\p{ID_Continue}\u200c\u200d]*$/u;
 const RESERVED_BINDING_NAMES =
     /^(?:any|arguments|await|bigint|boolean|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|implements|import|in|instanceof|interface|let|never|new|null|number|object|package|private|protected|public|return|static|string|super|switch|symbol|this|throw|true|try|type|typeof|undefined|unknown|var|void|while|with|yield)$/u;
 
-const primaryExportMatchesFilename = createRule<
+const exportMatchesFilename = createRule<
     [Options],
     "defaultMismatch" | "filenameMismatch" | "namedMismatch"
 >({
@@ -207,7 +207,7 @@ const primaryExportMatchesFilename = createRule<
         ],
         type: "suggestion",
     },
-    name: RuleName.PrimaryExportMatchesFilename,
+    name: RuleName.ExportMatchesFilename,
 });
 
 function exportName(node: TSESTree.Identifier | TSESTree.StringLiteral) {
@@ -286,4 +286,4 @@ function unreferencedDefaultIdentifier(
     return id;
 }
 
-export { primaryExportMatchesFilename };
+export { exportMatchesFilename };

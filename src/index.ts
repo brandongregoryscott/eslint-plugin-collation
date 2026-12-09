@@ -2,6 +2,7 @@ import { LODASH_IMPORTS } from "./constants/lodash-imports";
 import { TWILIO_PASTE_IMPORTS } from "./constants/twilio-paste-imports";
 import { RuleName } from "./enums/rule-name";
 import { exhaustiveIndex } from "./rules/exhaustive-index";
+import { exportMatchesFilename } from "./rules/export-matches-filename";
 import { groupExports } from "./rules/group-exports";
 import { noDefaultExport } from "./rules/no-default-export";
 import { noDependencyReexports } from "./rules/no-dependency-reexports";
@@ -14,7 +15,6 @@ import { preferConditionalRender } from "./rules/prefer-conditional-render";
 import { preferImport } from "./rules/prefer-import";
 import { preferLodash, PREFER_LODASH_METHODS } from "./rules/prefer-lodash";
 import { preferNativePrivateSyntax } from "./rules/prefer-native-private-syntax";
-import { primaryExportMatchesFilename } from "./rules/primary-export-matches-filename";
 import { singleComponentPerModule } from "./rules/single-component-per-module";
 import { sortDependencyList } from "./rules/sort-dependency-list";
 import { sortExports } from "./rules/sort-exports";
@@ -78,6 +78,7 @@ const configs = {
 
 const rules = {
     [RuleName.ExhaustiveIndex]: exhaustiveIndex,
+    [RuleName.ExportMatchesFilename]: exportMatchesFilename,
     [RuleName.GroupExports]: groupExports,
     [RuleName.NoDefaultExport]: noDefaultExport,
     [RuleName.NoDependencyReexports]: noDependencyReexports,
@@ -90,7 +91,6 @@ const rules = {
     [RuleName.PreferImport]: preferImport,
     [RuleName.PreferLodash]: preferLodash,
     [RuleName.PreferNativePrivateSyntax]: preferNativePrivateSyntax,
-    [RuleName.PrimaryExportMatchesFilename]: primaryExportMatchesFilename,
     [RuleName.SingleComponentPerModule]: singleComponentPerModule,
     [RuleName.SortDependencyList]: sortDependencyList,
     [RuleName.SortExports]: sortExports,

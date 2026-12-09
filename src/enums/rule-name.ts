@@ -1,5 +1,6 @@
 enum RuleName {
     ExhaustiveIndex = "exhaustive-index",
+    ExportMatchesFilename = "export-matches-filename",
     GroupExports = "group-exports",
     NoDefaultExport = "no-default-export",
     NoDependencyReexports = "no-dependency-reexports",
@@ -12,7 +13,6 @@ enum RuleName {
     PreferImport = "prefer-import",
     PreferLodash = "prefer-lodash",
     PreferNativePrivateSyntax = "prefer-native-private-syntax",
-    PrimaryExportMatchesFilename = "primary-export-matches-filename",
     SingleComponentPerModule = "single-component-per-module",
     SortDependencyList = "sort-dependency-list",
     SortExports = "sort-exports",

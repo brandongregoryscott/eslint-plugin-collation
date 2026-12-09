@@ -1,8 +1,8 @@
-# Primary Export Matches Filename
+# Export Matches Filename
 
 ## Name
 
-`primary-export-matches-filename` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/primary-export-matches-filename.ts)
+`export-matches-filename` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/export-matches-filename.ts)
 
 ## Description
 
@@ -39,12 +39,12 @@ The rule checks names visible in the current file. It skips wildcard re-exports 
 
 ## Options
 
-Enable the rule with `"collation/primary-export-matches-filename": "error"` to require `camelCase` filenames. The `casing` option also accepts `kebab-case`, `PascalCase`, `snake_case`, and `UPPER_CASE`.
+Enable the rule with `"collation/export-matches-filename": "error"` to require `camelCase` filenames. The `casing` option also accepts `kebab-case`, `PascalCase`, `snake_case`, and `UPPER_CASE`.
 
 ```js
 {
     rules: {
-        "collation/primary-export-matches-filename": [
+        "collation/export-matches-filename": [
             "error",
             { casing: "kebab-case" },
         ],
