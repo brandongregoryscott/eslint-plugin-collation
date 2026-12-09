@@ -100,6 +100,22 @@ ruleTester.run("prefer-conditional-render", preferConditionalRender, {
                 `,
             },
             {
+                ...typed,
+                input: codeBlock`
+                    type Run = { id: string };
+                    declare const run: Run | null | undefined;
+
+                    <div>{run ? <Link /> : null}</div>;
+                `,
+                name: "fixes a nullable object condition with type information",
+                output: codeBlock`
+                    type Run = { id: string };
+                    declare const run: Run | null | undefined;
+
+                    <div>{run && <Link />}</div>;
+                `,
+            },
+            {
                 input: codeBlock`
                     <div>
                         {!!ready ? <Link /> : /* otherwise */ null}
@@ -132,13 +148,47 @@ ruleTester.run("prefer-conditional-render", preferConditionalRender, {
             ],
         })),
         ...[
+            "Panel",
+            "UI.Panel",
+            "textarea",
+            "title",
+            "input",
+            "div dangerouslySetInnerHTML={html}",
+            "div {...props}",
+        ].map((tag) => {
+            const [name] = tag.split(" ");
+
+            return {
+                code: `<${tag}>{!!ready ? <Link /> : null}</${name}>`,
+                errors: [
+                    {
+                        messageId: "preferConditionalRender" as const,
+                        suggestions: [
+                            {
+                                messageId: "useLogicalAnd" as const,
+                                output: `<${tag}>{!!ready && <Link />}</${name}>`,
+                            },
+                        ],
+                    },
+                ],
+                name: `suggests logical AND for a child of <${tag}>`,
+                output: null,
+            };
+        }),
+        ...[
             {
                 input: codeBlock`
-                    const View = () => !!ready ? <Link /> : null;
+                    const View = () => (!!ready ? <Link /> : null);
                 `,
                 name: "suggests a rewrite for a function component return",
                 output: codeBlock`
-                    const View = () => !!ready && <Link />;
+                    const View = () => {
+                        if (!ready) {
+                            return null;
+                        }
+
+                        return <Link />;
+                    };
                 `,
             },
             {
@@ -147,7 +197,7 @@ ruleTester.run("prefer-conditional-render", preferConditionalRender, {
 
                     class View extends Component {
                         render() {
-                            return !!ready ? <Link /> : null;
+                            return count > 0 ? <Link /> : null;
                         }
                     }
                 `,
@@ -157,22 +207,66 @@ ruleTester.run("prefer-conditional-render", preferConditionalRender, {
 
                     class View extends Component {
                         render() {
-                            return !!ready && <Link />;
+                            if (!(count > 0)) {
+                                return null;
+                            }
+
+                            return <Link />;
                         }
                     }
                 `,
+            },
+            {
+                input: codeBlock`
+                    function View() {
+                        if (enabled) return !hidden ? <Link /> : null;
+                        else return <Fallback />;
+                    }
+                `,
+                name: "keeps both statements inside an unbraced return branch",
+                output: codeBlock`
+                    function View() {
+                        if (enabled) {
+                            if (hidden) {
+                                return null;
+                            }
+
+                            return <Link />;
+                        }
+                        else return <Fallback />;
+                    }
+                `,
+            },
+            {
+                input: codeBlock`
+                    const View = () => (
+                        /* show ready content */ !!ready ? <Link /> : null
+                    );
+                `,
+                name: "reports a component return without dropping comments around the ternary",
+                output: null,
+            },
+            {
+                input: codeBlock`
+                    const View = () => show ? (!!ready ? <Link /> : null) : <Fallback />;
+                `,
+                name: "reports a nested component return without moving its condition",
+                output: null,
             },
         ].map(({ input, name, output }) => ({
             code: input,
             errors: [
                 {
-                    messageId: "preferConditionalRender" as const,
-                    suggestions: [
-                        {
-                            messageId: "useLogicalAnd" as const,
-                            output,
-                        },
-                    ],
+                    messageId: "preferGuardClause" as const,
+                    suggestions:
+                        output == null
+                            ? null
+                            : [
+                                  {
+                                      messageId: "useGuardClause" as const,
+                                      output,
+                                  },
+                              ],
                 },
             ],
             name,
@@ -254,57 +348,6 @@ ruleTester.run("prefer-conditional-render", preferConditionalRender, {
         },
         {
             input: codeBlock`
-                <Panel>
-                    {!!ready ? <Link /> : null}
-                </Panel>
-            `,
-        },
-        {
-            input: codeBlock`
-                <UI.Panel>
-                    {!!ready ? <Link /> : null}
-                </UI.Panel>
-            `,
-        },
-        {
-            input: codeBlock`
-                <textarea>
-                    {!!ready ? <Link /> : null}
-                </textarea>
-            `,
-        },
-        {
-            input: codeBlock`
-                <title>
-                    {!!ready ? <Link /> : null}
-                </title>
-            `,
-        },
-        {
-            input: codeBlock`
-                <input>
-                    {!!ready ? <Link /> : null}
-                </input>
-            `,
-        },
-        {
-            input: codeBlock`
-                <div dangerouslySetInnerHTML={html}>
-                    {!!ready ? <Link /> : null}
-                </div>
-            `,
-            name: "keeps children when the DOM element sets inner HTML",
-        },
-        {
-            input: codeBlock`
-                <div {...props}>
-                    {!!ready ? <Link /> : null}
-                </div>
-            `,
-            name: "keeps children when spread props could set inner HTML",
-        },
-        {
-            input: codeBlock`
                 <div>
                     {String(!!ready ? <Link /> : null)}
                 </div>
@@ -378,6 +421,29 @@ ruleTester.run("prefer-conditional-render", preferConditionalRender, {
                 </div>;
             `,
             name: "keeps a condition that could be boolean or numeric",
+        },
+        {
+            ...typed,
+            input: codeBlock`
+                declare const run: { id: string } | 0 | null;
+
+                <div>{run ? <Link /> : null}</div>;
+            `,
+            name: "keeps an object condition that could render zero",
+        },
+        {
+            ...typed,
+            input: codeBlock`
+                type Count = number & { readonly brand: unique symbol };
+                declare const count: Count;
+                declare const value: {};
+
+                <div>
+                    {count ? <Link /> : null}
+                    {value ? <Link /> : null}
+                </div>;
+            `,
+            name: "keeps structurally object-like conditions that could render zero",
         },
         {
             ...typed,

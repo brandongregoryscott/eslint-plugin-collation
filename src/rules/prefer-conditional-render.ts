@@ -5,7 +5,9 @@ import { AST_NODE_TYPES, ASTUtils } from "@typescript-eslint/utils";
 import { RuleName } from "../enums/rule-name";
 import { Comments } from "../utils/comments";
 import {
+    isArrowFunctionExpression,
     isBinaryExpression,
+    isBlockStatement,
     isCallExpression,
     isChainExpression,
     isConditionalExpression,
@@ -26,7 +28,7 @@ import {
 import { ReactComponentDetector } from "../utils/react-component-detector";
 import { createRule } from "../utils/rule-utils";
 
-type RenderContext = "componentReturn" | "jsxChild";
+type RenderContext = "componentReturn" | "domChild" | "jsxChild";
 
 const BOOLEAN_OPERATORS = new Set([
     "!=",
@@ -58,16 +60,45 @@ const preferConditionalRender = createRule({
                 return false;
             }
 
+            const constraint = checker.getBaseConstraintOfType(type);
+
+            if (constraint != null && constraint !== type) {
+                return isSafeType(constraint);
+            }
+
             if (type.isUnion()) {
                 return type.types.every(isSafeType);
             }
 
-            return (
+            if (
                 checker.getBaseTypeOfLiteralType(type) ===
                     checker.getBooleanType() ||
                 type === checker.getNullType() ||
                 type === checker.getUndefinedType() ||
                 type === checker.getNeverType()
+            ) {
+                return true;
+            }
+
+            if (
+                (type.flags & checker.getAnyType().flags) !== 0 ||
+                !checker.isTypeAssignableTo(type, checker.getNonPrimitiveType())
+            ) {
+                return false;
+            }
+
+            // Structural types such as {} can accept primitives, and branded
+            // primitives can themselves be assignable to object.
+            const primitiveTypes = [
+                checker.getBigIntType(),
+                checker.getNumberType(),
+                checker.getStringType(),
+            ];
+
+            return !primitiveTypes.some(
+                (primitive) =>
+                    checker.isTypeAssignableTo(primitive, type) ||
+                    checker.isTypeAssignableTo(type, primitive)
             );
         }
 
@@ -128,7 +159,7 @@ const preferConditionalRender = createRule({
                 const container = parent.parent;
 
                 if (isJSXFragment(container)) {
-                    return "jsxChild";
+                    return "domChild";
                 }
 
                 if (isJSXElement(container)) {
@@ -147,8 +178,10 @@ const preferConditionalRender = createRule({
                                         "dangerouslySetInnerHTML")
                         )
                     ) {
-                        return "jsxChild";
+                        return "domChild";
                     }
+
+                    return "jsxChild";
                 }
 
                 return undefined;
@@ -187,6 +220,98 @@ const preferConditionalRender = createRule({
             return undefined;
         }
 
+        function getGuardClauseFix(node: TSESTree.ConditionalExpression) {
+            const { consequent, parent, test } = node;
+            const keptRanges = [test.range, consequent.range];
+            const newline = sourceCode.text.includes("\r\n") ? "\r\n" : "\n";
+            const testText = sourceCode.getText(test);
+            let condition = `!(${testText})`;
+
+            if (isUnaryExpression(test) && test.operator === "!") {
+                condition = testText.slice(1).trimStart();
+            } else if (
+                isCallExpression(test) ||
+                isChainExpression(test) ||
+                isIdentifier(test) ||
+                isLiteral(test) ||
+                isMemberExpression(test) ||
+                isUnaryExpression(test)
+            ) {
+                condition = `!${testText}`;
+            }
+
+            function guard(indent: string): string {
+                return [
+                    `if (${condition}) {`,
+                    `${indent}    return null;`,
+                    `${indent}}`,
+                    "",
+                    `${indent}return ${sourceCode.getText(consequent)};`,
+                ].join(newline);
+            }
+
+            function block(indent: string): string {
+                const innerIndent = `${indent}    `;
+
+                return `{${newline}${innerIndent}${guard(
+                    innerIndent
+                )}${newline}${indent}}`;
+            }
+
+            const indent =
+                /^\s*/u.exec(
+                    sourceCode.lines[parent.loc.start.line - 1]
+                )?.[0] ?? "";
+
+            if (isReturnStatement(parent) && parent.argument === node) {
+                if (!Comments.areWithinRanges(sourceCode, parent, keptRanges)) {
+                    return undefined;
+                }
+
+                const replacement =
+                    isBlockStatement(parent.parent) ||
+                    parent.parent.type === AST_NODE_TYPES.SwitchCase
+                        ? guard(indent)
+                        : block(indent);
+
+                return (fixer: RuleFixer) =>
+                    fixer.replaceText(parent, replacement);
+            }
+
+            if (isArrowFunctionExpression(parent) && parent.body === node) {
+                const arrow = sourceCode.getTokenBefore(
+                    node,
+                    ASTUtils.isArrowToken
+                );
+                const start =
+                    arrow == null ? undefined : sourceCode.getTokenAfter(arrow);
+
+                if (start == null) {
+                    return undefined;
+                }
+
+                const [bodyStart] = start.range;
+                const [arrowStart, arrowEnd] = parent.range;
+
+                if (
+                    !Comments.areWithinRanges(sourceCode, parent, [
+                        [arrowStart, bodyStart],
+                        ...keptRanges,
+                    ])
+                ) {
+                    return undefined;
+                }
+
+                return (fixer: RuleFixer) =>
+                    fixer.replaceTextRange(
+                        [bodyStart, arrowEnd],
+                        block(indent)
+                    );
+            }
+
+            return undefined;
+        }
+
         return {
             ConditionalExpression(node) {
                 const { alternate, consequent, test } = node;
@@ -203,6 +328,21 @@ const preferConditionalRender = createRule({
                 const renderContext = getRenderContext(node);
 
                 if (renderContext == null) {
+                    return;
+                }
+
+                if (renderContext === "componentReturn") {
+                    const fix = getGuardClauseFix(node);
+
+                    context.report({
+                        messageId: "preferGuardClause",
+                        node,
+                        suggest:
+                            fix == null
+                                ? undefined
+                                : [{ fix, messageId: "useGuardClause" }],
+                    });
+
                     return;
                 }
 
@@ -242,7 +382,7 @@ const preferConditionalRender = createRule({
                         `${left} && ${sourceCode.getText(consequent)}`
                     );
 
-                if (renderContext === "jsxChild") {
+                if (renderContext === "domChild") {
                     context.report({ ...report, fix });
 
                     return;
@@ -259,13 +399,16 @@ const preferConditionalRender = createRule({
     meta: {
         docs: {
             description:
-                "Prefer logical AND for JSX conditional rendering when falsy values render nothing.",
+                "Prefer logical AND for conditional JSX children and guard clauses for component returns.",
         },
         fixable: "code",
         hasSuggestions: true,
         messages: {
             preferConditionalRender:
                 "Use logical AND to conditionally render this JSX.",
+            preferGuardClause:
+                "Use a guard clause to conditionally return this JSX.",
+            useGuardClause: "Return null early with a guard clause.",
             useLogicalAnd: "Replace the ternary with a logical AND expression.",
         },
         schema: [],
