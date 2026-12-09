@@ -8,7 +8,7 @@
 
 Require the default export to match the filename. For modules with named exports only, at least one public export name must match. TypeScript type exports count as named exports, and `export =` is checked like a default export.
 
-The rule converts the basename to the configured casing after removing its extension, including compound TypeScript declaration extensions such as `.d.ts`.
+The filename stem must use the configured casing, even in files without exports. The rule removes the extension before checking, including compound TypeScript declaration extensions such as `.d.ts`. Export names can use a different casing or word separator as long as they have the same words in the same order as the stem.
 
 ## Examples
 
@@ -22,7 +22,7 @@ export default function foo() {}
 export default function noop() {}
 ```
 
-In `user-service.ts`, the named export `UserService` matches when using `PascalCase`.
+With `casing` set to `kebab-case`, the named export `UserService` matches in `user-service.ts`. The same code in `userService.ts` triggers a filename error.
 
 ```ts
 type User = {};
@@ -33,20 +33,20 @@ export type { User };
 export { UserService };
 ```
 
-Autofix applies to unreferenced inline default functions and classes when the new name is safe to introduce. Anonymous defaults and mismatched named exports are reported for manual correction.
+Autofix applies to unreferenced inline default functions and classes when the new name is safe to introduce. It uses `camelCase` for functions and `PascalCase` for classes. Filename casing violations, anonymous defaults, and mismatched named exports require manual correction.
 
 The rule checks names visible in the current file. It skips wildcard re-exports without an alias and forwarded defaults whose original name is unavailable, such as `export { default } from "./module"`.
 
 ## Options
 
-Enable the rule with `"collation/primary-export-matches-filename": "error"` to use the default `camelCase` convention. The `casing` option also accepts `PascalCase`, `snake_case`, and `UPPER_CASE`.
+Enable the rule with `"collation/primary-export-matches-filename": "error"` to require `camelCase` filenames. The `casing` option also accepts `kebab-case`, `PascalCase`, `snake_case`, and `UPPER_CASE`.
 
 ```js
 {
     rules: {
         "collation/primary-export-matches-filename": [
             "error",
-            { casing: "PascalCase" },
+            { casing: "kebab-case" },
         ],
     },
 }

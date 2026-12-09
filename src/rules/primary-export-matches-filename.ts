@@ -3,6 +3,7 @@ import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
 import { AST_NODE_TYPES, AST_TOKEN_TYPES } from "@typescript-eslint/utils";
 import { first, isEmpty } from "lodash";
 import camelCase from "lodash/camelCase";
+import kebabCase from "lodash/kebabCase";
 import snakeCase from "lodash/snakeCase";
 import upperFirst from "lodash/upperFirst";
 import { basename, extname } from "node:path";
@@ -15,6 +16,7 @@ type Options = { casing?: keyof typeof CASINGS };
 
 const CASINGS = {
     camelCase,
+    "kebab-case": kebabCase,
     PascalCase: (name: string) => upperFirst(camelCase(name)),
     snake_case: snakeCase,
     UPPER_CASE: (name: string) => snakeCase(name).toUpperCase(),
@@ -27,7 +29,7 @@ const RESERVED_BINDING_NAMES =
 
 const primaryExportMatchesFilename = createRule<
     [Options],
-    "defaultMismatch" | "namedMismatch"
+    "defaultMismatch" | "filenameMismatch" | "namedMismatch"
 >({
     create(context, parameter) {
         const [{ casing = "camelCase" }] = parameter;
@@ -43,38 +45,44 @@ const primaryExportMatchesFilename = createRule<
 
         const [declarationExtension] = /\.d\.[cm]?ts$/u.exec(filename) ?? [];
         const extension = declarationExtension ?? extname(filename);
-        const expected = CASINGS[casing](basename(filename, extension));
-
-        if (!BINDING_NAME.test(expected)) {
-            return {};
-        }
-
+        const fileBasename = basename(filename);
+        const stem = basename(fileBasename, extension);
+        const normalizedStem = camelCase(stem);
         const source = context.sourceCode;
+
+        function matchesFilename(exportedName: string) {
+            return camelCase(exportedName) === normalizedStem;
+        }
 
         function checkDefault(
             node: TSESTree.Node,
-            name: string | undefined,
+            exportedName: string | undefined,
             declaration?: TSESTree.ExportDefaultDeclaration["declaration"]
         ) {
-            if (name === expected) {
+            if (exportedName != null && matchesFilename(exportedName)) {
                 return;
             }
 
             context.report({
-                data: { expected },
+                data: { filename: fileBasename },
                 fix(fixer) {
-                    const identifier =
-                        declaration == null
-                            ? undefined
-                            : unreferencedDefaultIdentifier(
-                                  source,
-                                  declaration,
-                                  expected
-                              );
+                    if (declaration == null) {
+                        return null;
+                    }
+
+                    const replacement =
+                        declaration.type === AST_NODE_TYPES.ClassDeclaration
+                            ? upperFirst(normalizedStem)
+                            : normalizedStem;
+                    const identifier = unreferencedDefaultIdentifier(
+                        source,
+                        declaration,
+                        replacement
+                    );
 
                     return identifier == null
                         ? null
-                        : fixer.replaceText(identifier, expected);
+                        : fixer.replaceText(identifier, replacement);
                 },
                 messageId: "defaultMismatch",
                 node,
@@ -83,6 +91,18 @@ const primaryExportMatchesFilename = createRule<
 
         return {
             Program(program) {
+                if (stem !== CASINGS[casing](stem)) {
+                    context.report({
+                        data: { casing, filename: fileBasename },
+                        messageId: "filenameMismatch",
+                        node: program,
+                    });
+                }
+
+                if (isEmpty(normalizedStem)) {
+                    return;
+                }
+
                 let firstNamedExport: TSESTree.Statement | undefined;
                 let hasMatchingNamedExport = false;
 
@@ -115,7 +135,7 @@ const primaryExportMatchesFilename = createRule<
                         }
 
                         firstNamedExport ??= node;
-                        hasMatchingNamedExport ||= name === expected;
+                        hasMatchingNamedExport ||= matchesFilename(name);
                     }
 
                     if (node.type !== AST_NODE_TYPES.ExportNamedDeclaration) {
@@ -148,13 +168,13 @@ const primaryExportMatchesFilename = createRule<
 
                     if (!isEmpty(names)) {
                         firstNamedExport ??= node;
-                        hasMatchingNamedExport ||= names.includes(expected);
+                        hasMatchingNamedExport ||= names.some(matchesFilename);
                     }
                 }
 
                 if (firstNamedExport != null && !hasMatchingNamedExport) {
                     context.report({
-                        data: { expected },
+                        data: { filename: fileBasename },
                         messageId: "namedMismatch",
                         node: firstNamedExport,
                     });
@@ -170,9 +190,11 @@ const primaryExportMatchesFilename = createRule<
         fixable: "code",
         messages: {
             defaultMismatch:
-                'The default export should be named "{{expected}}" to match the filename.',
+                'The default export must match the filename "{{filename}}".',
+            filenameMismatch:
+                'The filename "{{filename}}" must use {{casing}}.',
             namedMismatch:
-                'At least one named export should be named "{{expected}}" to match the filename.',
+                'At least one named export must match the filename "{{filename}}".',
         },
         schema: [
             {
@@ -219,7 +241,11 @@ function unreferencedDefaultIdentifier(
 
     const { id } = declaration;
 
-    if (id == null || RESERVED_BINDING_NAMES.test(expected)) {
+    if (
+        id == null ||
+        !BINDING_NAME.test(expected) ||
+        RESERVED_BINDING_NAMES.test(expected)
+    ) {
         return undefined;
     }
 

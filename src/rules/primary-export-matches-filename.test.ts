@@ -15,7 +15,7 @@ ruleTester.run(
                 code: "export default function foo() {};",
                 errors: [
                     {
-                        data: { expected: "noop" },
+                        data: { filename: "noop.ts" },
                         messageId: "defaultMismatch",
                     },
                 ],
@@ -26,12 +26,12 @@ ruleTester.run(
                 code: "export default class OldName {}",
                 errors: [
                     {
-                        data: { expected: "UserService" },
+                        data: { filename: "user-service.ts" },
                         messageId: "defaultMismatch",
                     },
                 ],
                 filename: "user-service.ts",
-                options: [{ casing: "PascalCase" }],
+                options: [{ casing: "kebab-case" }],
                 output: "export default class UserService {}",
             },
             {
@@ -48,16 +48,48 @@ ruleTester.run(
                 output: null,
             },
             {
-                code: "export const UserService = 1; export type User = {};",
+                code: "export class UserService {}",
                 errors: [
                     {
-                        data: { expected: "userService" },
-                        messageId: "namedMismatch",
+                        data: {
+                            casing: "camelCase",
+                            filename: "UserService.ts",
+                        },
+                        messageId: "filenameMismatch",
                     },
                 ],
                 filename: "UserService.ts",
                 name: "camelCase is the default even for PascalCase filenames",
                 output: null,
+            },
+            {
+                code: "export default function userService() {}",
+                errors: [
+                    {
+                        data: {
+                            casing: "kebab-case",
+                            filename: "userService.ts",
+                        },
+                        messageId: "filenameMismatch",
+                    },
+                ],
+                filename: "src/userService.ts",
+                options: [{ casing: "kebab-case" }],
+                output: null,
+            },
+            {
+                code: "const userService = {};",
+                errors: [{ messageId: "filenameMismatch" }],
+                filename: "user_service.ts",
+                options: [{ casing: "kebab-case" }],
+                output: null,
+            },
+            {
+                code: "export default function oldName() {}",
+                errors: [{ messageId: "defaultMismatch" }],
+                filename: "user-service.ts",
+                options: [{ casing: "kebab-case" }],
+                output: "export default function userService() {}",
             },
             {
                 code: "const noop = 1; export { noop as wrong };",
@@ -105,35 +137,39 @@ ruleTester.run(
         valid: [
             {
                 code: "const readFile = () => {}; export default readFile as () => void;",
-                filename: "src/helpers/read-file.ts",
+                filename: "src/helpers/readFile.ts",
             },
             {
                 code: "function readFile() {} export { readFile as default };",
-                filename: "read-file.ts",
+                filename: "readFile.ts",
             },
             {
                 code: "function readFile() {} export = readFile;",
-                filename: "read-file.ts",
+                filename: "readFile.ts",
             },
             {
                 code: "type User = {}; class UserService {} export type { User }; export { UserService };",
                 filename: "src/user-service.ts",
+                options: [{ casing: "kebab-case" }],
+            },
+            {
+                code: "export declare function userService(): void;",
+                filename: "UserService.d.ts",
                 options: [{ casing: "PascalCase" }],
             },
             {
-                code: "export interface UserService {}",
-                filename: "user-service.d.ts",
-                options: [{ casing: "PascalCase" }],
-            },
-            {
-                code: "export const { reader: read_file } = helpers;",
-                filename: "read-file.ts",
+                code: "export const { reader: readFile } = helpers;",
+                filename: "read_file.ts",
                 options: [{ casing: "snake_case" }],
             },
             {
-                code: 'export { local as "READ_FILE" } from "./io";',
-                filename: "read-file.ts",
+                code: 'export { local as "readFile" } from "./io";',
+                filename: "READ_FILE.ts",
                 options: [{ casing: "UPPER_CASE" }],
+            },
+            {
+                code: "export default class UserService {}",
+                filename: "userService.ts",
             },
             {
                 code: 'export * as helpers from "./io";',
