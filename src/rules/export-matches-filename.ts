@@ -1,17 +1,12 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
-import { AST_TOKEN_TYPES } from "@typescript-eslint/utils";
 import { first, isEmpty } from "lodash";
 import camelCase from "lodash/camelCase";
 import upperFirst from "lodash/upperFirst";
 import type { FilenameCasingOptions } from "../utils/filename";
 import { RuleName } from "../enums/rule-name";
 import { declarationNames } from "../utils/ast";
-import {
-    FILENAME_CASING_SCHEMA,
-    FILENAME_CASINGS,
-    filenameParts,
-} from "../utils/filename";
+import { Filename } from "../utils/filename";
 import {
     isClassDeclaration,
     isExportAllDeclaration,
@@ -19,6 +14,7 @@ import {
     isExportNamedDeclaration,
     isFunctionDeclaration,
     isIdentifier,
+    isJSXIdentifierToken,
     isTSExportAssignment,
     isTSExpressionWrapper,
     isTSInstantiationExpression,
@@ -39,7 +35,7 @@ const exportMatchesFilename = createRule<
     create(context, parameter) {
         const [{ casing = "camelCase" }] = parameter;
 
-        const file = filenameParts(context);
+        const file = Filename.parts(context);
 
         if (file == null) {
             return {};
@@ -90,7 +86,7 @@ const exportMatchesFilename = createRule<
         return {
             Program(program) {
                 if (
-                    stem !== FILENAME_CASINGS[casing](stem) &&
+                    stem !== Filename.CASINGS[casing](stem) &&
                     program.body.some(hasExports)
                 ) {
                     context.report({
@@ -197,7 +193,7 @@ const exportMatchesFilename = createRule<
             namedMismatch:
                 'At least one named export must match the filename "{{filename}}".',
         },
-        schema: [FILENAME_CASING_SCHEMA],
+        schema: [Filename.CASING_SCHEMA],
         type: "suggestion",
     },
     name: RuleName.ExportMatchesFilename,
@@ -279,7 +275,7 @@ function unreferencedDefaultIdentifier(
         // Espree's scope analysis can omit JSX tag references.
         source.ast.tokens.some(
             (token) =>
-                token.type === AST_TOKEN_TYPES.JSXIdentifier &&
+                isJSXIdentifierToken(token) &&
                 (token.value === id.name || token.value === expected)
         )
     ) {

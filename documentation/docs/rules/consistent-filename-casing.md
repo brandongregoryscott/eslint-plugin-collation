@@ -6,7 +6,7 @@
 
 ## Description
 
-Require filenames to use a consistent casing regardless of what files export. The rule checks the filename stem and removes extensions such as `.ts` and `.d.ts` before comparing.
+Require filename stems to use the configured casing. The rule strips extensions such as `.ts` and `.d.ts` before checking the stem.
 
 ## Options
 

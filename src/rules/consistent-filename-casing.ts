@@ -1,10 +1,6 @@
 import type { FilenameCasingOptions } from "../utils/filename";
 import { RuleName } from "../enums/rule-name";
-import {
-    FILENAME_CASING_SCHEMA,
-    FILENAME_CASINGS,
-    filenameParts,
-} from "../utils/filename";
+import { Filename } from "../utils/filename";
 import { createRule } from "../utils/rule-utils";
 
 const consistentFilenameCasing = createRule<
@@ -13,9 +9,9 @@ const consistentFilenameCasing = createRule<
 >({
     create(context, options) {
         const [{ casing = "camelCase" }] = options;
-        const file = filenameParts(context);
+        const file = Filename.parts(context);
 
-        if (file == null || file.stem === FILENAME_CASINGS[casing](file.stem)) {
+        if (file == null || file.stem === Filename.CASINGS[casing](file.stem)) {
             return {};
         }
 
@@ -36,7 +32,7 @@ const consistentFilenameCasing = createRule<
             filenameMismatch:
                 'The filename "{{filename}}" must use {{casing}}.',
         },
-        schema: [FILENAME_CASING_SCHEMA],
+        schema: [Filename.CASING_SCHEMA],
         type: "suggestion",
     },
     name: RuleName.ConsistentFilenameCasing,
