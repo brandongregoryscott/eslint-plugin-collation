@@ -1,5 +1,5 @@
 import type { TSESTree } from "@typescript-eslint/utils";
-import { AST_NODE_TYPES } from "@typescript-eslint/utils";
+import { AST_NODE_TYPES, AST_TOKEN_TYPES } from "@typescript-eslint/utils";
 
 function isArrayExpression(
     node: null | TSESTree.Node | undefined
@@ -181,6 +181,12 @@ function isJSXIdentifier(
     return node?.type === AST_NODE_TYPES.JSXIdentifier;
 }
 
+function isJSXIdentifierToken(
+    token: null | TSESTree.Token | undefined
+): token is TSESTree.JSXIdentifierToken {
+    return token?.type === AST_TOKEN_TYPES.JSXIdentifier;
+}
+
 function isJSXSpreadAttribute(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.JSXSpreadAttribute {
@@ -344,6 +350,12 @@ function isTSImportEqualsDeclaration(
     return node?.type === AST_NODE_TYPES.TSImportEqualsDeclaration;
 }
 
+function isTSInstantiationExpression(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSInstantiationExpression {
+    return node?.type === AST_NODE_TYPES.TSInstantiationExpression;
+}
+
 function isTSInterfaceDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSInterfaceDeclaration {
@@ -471,6 +483,7 @@ export {
     isJSXExpressionContainer,
     isJSXFragment,
     isJSXIdentifier,
+    isJSXIdentifierToken,
     isJSXSpreadAttribute,
     isLiteral,
     isLogicalExpression,
@@ -497,6 +510,7 @@ export {
     isTSExportAssignment,
     isTSExpressionWrapper,
     isTSImportEqualsDeclaration,
+    isTSInstantiationExpression,
     isTSInterfaceDeclaration,
     isTSMethodSignature,
     isTSModuleBlock,

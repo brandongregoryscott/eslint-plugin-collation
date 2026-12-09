@@ -1,5 +1,7 @@
 enum RuleName {
+    ConsistentFilenameCasing = "consistent-filename-casing",
     ExhaustiveIndex = "exhaustive-index",
+    ExportMatchesFilename = "export-matches-filename",
     GroupExports = "group-exports",
     NoDefaultExport = "no-default-export",
     NoDependencyReexports = "no-dependency-reexports",
