@@ -1,6 +1,7 @@
 import { LODASH_IMPORTS } from "./constants/lodash-imports";
 import { TWILIO_PASTE_IMPORTS } from "./constants/twilio-paste-imports";
 import { RuleName } from "./enums/rule-name";
+import { consistentFilenameCasing } from "./rules/consistent-filename-casing";
 import { exhaustiveIndex } from "./rules/exhaustive-index";
 import { exportMatchesFilename } from "./rules/export-matches-filename";
 import { groupExports } from "./rules/group-exports";
@@ -77,6 +78,7 @@ const configs = {
 };
 
 const rules = {
+    [RuleName.ConsistentFilenameCasing]: consistentFilenameCasing,
     [RuleName.ExhaustiveIndex]: exhaustiveIndex,
     [RuleName.ExportMatchesFilename]: exportMatchesFilename,
     [RuleName.GroupExports]: groupExports,

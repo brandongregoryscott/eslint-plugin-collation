@@ -344,6 +344,12 @@ function isTSImportEqualsDeclaration(
     return node?.type === AST_NODE_TYPES.TSImportEqualsDeclaration;
 }
 
+function isTSInstantiationExpression(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSInstantiationExpression {
+    return node?.type === AST_NODE_TYPES.TSInstantiationExpression;
+}
+
 function isTSInterfaceDeclaration(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSInterfaceDeclaration {
@@ -497,6 +503,7 @@ export {
     isTSExportAssignment,
     isTSExpressionWrapper,
     isTSImportEqualsDeclaration,
+    isTSInstantiationExpression,
     isTSInterfaceDeclaration,
     isTSMethodSignature,
     isTSModuleBlock,

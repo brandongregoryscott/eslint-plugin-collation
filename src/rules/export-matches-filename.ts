@@ -1,26 +1,31 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
-import { AST_NODE_TYPES, AST_TOKEN_TYPES } from "@typescript-eslint/utils";
+import { AST_TOKEN_TYPES } from "@typescript-eslint/utils";
 import { first, isEmpty } from "lodash";
 import camelCase from "lodash/camelCase";
-import kebabCase from "lodash/kebabCase";
-import snakeCase from "lodash/snakeCase";
 import upperFirst from "lodash/upperFirst";
-import { basename, extname } from "node:path";
+import type { FilenameCasingOptions } from "../utils/filename";
 import { RuleName } from "../enums/rule-name";
 import { declarationNames } from "../utils/ast";
-import { isIdentifier } from "../utils/node-utils";
+import {
+    FILENAME_CASING_SCHEMA,
+    FILENAME_CASINGS,
+    filenameParts,
+} from "../utils/filename";
+import {
+    isClassDeclaration,
+    isExportAllDeclaration,
+    isExportDefaultDeclaration,
+    isExportNamedDeclaration,
+    isFunctionDeclaration,
+    isIdentifier,
+    isTSExportAssignment,
+    isTSExpressionWrapper,
+    isTSInstantiationExpression,
+    isTSNamespaceExportDeclaration,
+    isTSTypeAssertion,
+} from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
-
-type Options = { casing?: keyof typeof CASINGS };
-
-const CASINGS = {
-    camelCase,
-    "kebab-case": kebabCase,
-    PascalCase: (name: string) => upperFirst(camelCase(name)),
-    snake_case: snakeCase,
-    UPPER_CASE: (name: string) => snakeCase(name).toUpperCase(),
-};
 
 const BINDING_NAME = /^[$_\p{ID_Start}][$\p{ID_Continue}\u200c\u200d]*$/u;
 
@@ -28,25 +33,19 @@ const RESERVED_BINDING_NAMES =
     /^(?:any|arguments|await|bigint|boolean|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|implements|import|in|instanceof|interface|let|never|new|null|number|object|package|private|protected|public|return|static|string|super|switch|symbol|this|throw|true|try|type|typeof|undefined|unknown|var|void|while|with|yield)$/u;
 
 const exportMatchesFilename = createRule<
-    [Options],
+    [FilenameCasingOptions],
     "defaultMismatch" | "filenameMismatch" | "namedMismatch"
 >({
     create(context, parameter) {
         const [{ casing = "camelCase" }] = parameter;
 
-        const filename =
-            context.physicalFilename ??
-            context.getPhysicalFilename?.() ??
-            context.getFilename();
+        const file = filenameParts(context);
 
-        if (filename === "<input>" || filename === "<text>") {
+        if (file == null) {
             return {};
         }
 
-        const [declarationExtension] = /\.d\.[cm]?ts$/u.exec(filename) ?? [];
-        const extension = declarationExtension ?? extname(filename);
-        const fileBasename = basename(filename);
-        const stem = basename(fileBasename, extension);
+        const { name: fileBasename, stem } = file;
         const normalizedStem = camelCase(stem);
         const source = context.sourceCode;
 
@@ -70,10 +69,9 @@ const exportMatchesFilename = createRule<
                         return null;
                     }
 
-                    const replacement =
-                        declaration.type === AST_NODE_TYPES.ClassDeclaration
-                            ? upperFirst(normalizedStem)
-                            : normalizedStem;
+                    const replacement = isClassDeclaration(declaration)
+                        ? upperFirst(normalizedStem)
+                        : normalizedStem;
                     const identifier = unreferencedDefaultIdentifier(
                         source,
                         declaration,
@@ -91,7 +89,10 @@ const exportMatchesFilename = createRule<
 
         return {
             Program(program) {
-                if (stem !== CASINGS[casing](stem)) {
+                if (
+                    stem !== FILENAME_CASINGS[casing](stem) &&
+                    program.body.some(hasExports)
+                ) {
                     context.report({
                         data: { casing, filename: fileBasename },
                         messageId: "filenameMismatch",
@@ -107,7 +108,7 @@ const exportMatchesFilename = createRule<
                 let hasMatchingNamedExport = false;
 
                 for (const node of program.body) {
-                    if (node.type === AST_NODE_TYPES.ExportDefaultDeclaration) {
+                    if (isExportDefaultDeclaration(node)) {
                         checkDefault(
                             node,
                             defaultName(node.declaration),
@@ -117,13 +118,13 @@ const exportMatchesFilename = createRule<
                         return;
                     }
 
-                    if (node.type === AST_NODE_TYPES.TSExportAssignment) {
+                    if (isTSExportAssignment(node)) {
                         checkDefault(node, defaultName(node.expression));
 
                         return;
                     }
 
-                    if (node.type === AST_NODE_TYPES.ExportAllDeclaration) {
+                    if (isExportAllDeclaration(node)) {
                         if (node.exported == null) {
                             continue;
                         }
@@ -138,7 +139,7 @@ const exportMatchesFilename = createRule<
                         hasMatchingNamedExport ||= matchesFilename(name);
                     }
 
-                    if (node.type !== AST_NODE_TYPES.ExportNamedDeclaration) {
+                    if (!isExportNamedDeclaration(node)) {
                         continue;
                     }
 
@@ -196,35 +197,37 @@ const exportMatchesFilename = createRule<
             namedMismatch:
                 'At least one named export must match the filename "{{filename}}".',
         },
-        schema: [
-            {
-                additionalProperties: false,
-                properties: {
-                    casing: { enum: Object.keys(CASINGS), type: "string" },
-                },
-                type: "object",
-            },
-        ],
+        schema: [FILENAME_CASING_SCHEMA],
         type: "suggestion",
     },
     name: RuleName.ExportMatchesFilename,
 });
+
+function hasExports(node: TSESTree.Statement): boolean {
+    return (
+        isExportAllDeclaration(node) ||
+        isExportDefaultDeclaration(node) ||
+        isTSExportAssignment(node) ||
+        isTSNamespaceExportDeclaration(node) ||
+        (isExportNamedDeclaration(node) &&
+            (node.declaration != null || !isEmpty(node.specifiers)))
+    );
+}
 
 function exportName(node: TSESTree.Identifier | TSESTree.StringLiteral) {
     return isIdentifier(node) ? node.name : node.value;
 }
 
 function defaultName(node: TSESTree.Node): string | undefined {
-    switch (node.type) {
-        case AST_NODE_TYPES.TSAsExpression:
-        case AST_NODE_TYPES.TSInstantiationExpression:
-        case AST_NODE_TYPES.TSNonNullExpression:
-        case AST_NODE_TYPES.TSSatisfiesExpression:
-        case AST_NODE_TYPES.TSTypeAssertion:
-            return defaultName(node.expression);
-        default:
-            return first(declarationNames(node));
+    if (
+        isTSExpressionWrapper(node) ||
+        isTSInstantiationExpression(node) ||
+        isTSTypeAssertion(node)
+    ) {
+        return defaultName(node.expression);
     }
+
+    return first(declarationNames(node));
 }
 
 function unreferencedDefaultIdentifier(
@@ -233,8 +236,8 @@ function unreferencedDefaultIdentifier(
     expected: string
 ): TSESTree.Identifier | undefined {
     if (
-        declaration.type !== AST_NODE_TYPES.FunctionDeclaration &&
-        declaration.type !== AST_NODE_TYPES.ClassDeclaration
+        !isFunctionDeclaration(declaration) &&
+        !isClassDeclaration(declaration)
     ) {
         return undefined;
     }

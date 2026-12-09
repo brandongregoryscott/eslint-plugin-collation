@@ -94,7 +94,7 @@ ruleTester.run("export-matches-filename", exportMatchesFilename, {
         },
         {
             code: codeBlock`
-                const userService = {};
+                export * from "./service";
             `,
             errors: [{ messageId: "filenameMismatch" }],
             filename: "user_service.ts",
@@ -178,6 +178,13 @@ ruleTester.run("export-matches-filename", exportMatchesFilename, {
         },
     ],
     valid: [
+        {
+            code: codeBlock`
+                const userService = {};
+            `,
+            filename: "user_service.ts",
+            options: [{ casing: "kebab-case" }],
+        },
         {
             code: codeBlock`
                 const readFile = () => {};
@@ -267,7 +274,8 @@ ruleTester.run("export-matches-filename", exportMatchesFilename, {
 
                 export {};
             `,
-            filename: "noop.ts",
+            filename: "user_service.ts",
+            options: [{ casing: "kebab-case" }],
         },
         {
             code: codeBlock`
