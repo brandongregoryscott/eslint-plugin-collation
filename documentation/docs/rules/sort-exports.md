@@ -1,10 +1,8 @@
 # Sort Exports
 
-[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/sort-exports.ts)
-
 ## Name
 
-`sort-exports`
+`sort-exports` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/sort-exports.ts)
 
 ## Description
 

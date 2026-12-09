@@ -1,6 +1,8 @@
 # Exhaustive Index
 
-[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/exhaustive-index.ts)
+## Name
+
+`exhaustive-index` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/exhaustive-index.ts)
 
 Requires wildcard re-exports for sibling source files and indexes in immediate subdirectories of a TypeScript barrel. Test files and declaration files are skipped.
 

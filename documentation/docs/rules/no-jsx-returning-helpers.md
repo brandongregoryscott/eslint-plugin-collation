@@ -1,10 +1,8 @@
 # No JSX-Returning Helpers
 
-[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/no-jsx-returning-helpers.ts)
-
 ## Name
 
-`no-jsx-returning-helpers`
+`no-jsx-returning-helpers` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/no-jsx-returning-helpers.ts)
 
 ## Description
 

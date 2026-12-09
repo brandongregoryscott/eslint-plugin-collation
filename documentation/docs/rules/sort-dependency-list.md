@@ -1,10 +1,8 @@
 # Sort Dependency List
 
-[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/sort-dependency-list.ts)
-
 ## Name
 
-`sort-dependency-list`
+`sort-dependency-list` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/sort-dependency-list.ts)
 
 ## Description
 

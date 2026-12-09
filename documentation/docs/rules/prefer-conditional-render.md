@@ -1,10 +1,8 @@
 # Prefer Conditional Render
 
-[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/prefer-conditional-render.ts)
-
 ## Name
 
-`prefer-conditional-render`
+`prefer-conditional-render` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/prefer-conditional-render.ts)
 
 ## Description
 

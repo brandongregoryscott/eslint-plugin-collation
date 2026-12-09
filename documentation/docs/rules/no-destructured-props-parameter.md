@@ -1,10 +1,8 @@
 # No Destructured Props Parameter
 
-[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/no-destructured-props-parameter.ts)
-
 ## Name
 
-`no-destructured-props-parameter`
+`no-destructured-props-parameter` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/no-destructured-props-parameter.ts)
 
 ## Description
 

@@ -1,10 +1,8 @@
 # No Inline Object Type
 
-[View rule source](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/no-inline-object-type.ts)
-
 ## Name
 
-`no-inline-object-type`
+`no-inline-object-type` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/no-inline-object-type.ts)
 
 ## Description
 
