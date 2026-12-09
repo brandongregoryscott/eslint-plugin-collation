@@ -2,7 +2,7 @@
 
 ## Name
 
-`no-default-export`
+`no-default-export` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/no-default-export.ts)
 
 ## Description
 

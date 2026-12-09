@@ -1,5 +1,9 @@
 # Sort Module
 
+## Name
+
+`sort-module` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/sort-module.ts)
+
 Sorts top-level declarations in JavaScript and TypeScript modules. This rule is experimental.
 
 1. Static imports

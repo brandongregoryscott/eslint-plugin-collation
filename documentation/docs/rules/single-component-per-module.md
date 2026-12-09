@@ -2,7 +2,7 @@
 
 ## Name
 
-`single-component-per-module`
+`single-component-per-module` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/single-component-per-module.ts)
 
 ## Description
 

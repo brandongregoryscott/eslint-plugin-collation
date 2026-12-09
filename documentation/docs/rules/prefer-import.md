@@ -2,7 +2,7 @@
 
 ## Name
 
-`prefer-import`
+`prefer-import` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/prefer-import.ts)
 
 ## Description
 

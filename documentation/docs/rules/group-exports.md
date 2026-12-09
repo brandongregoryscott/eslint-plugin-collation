@@ -2,7 +2,7 @@
 
 ## Name
 
-`group-exports`
+`group-exports` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/group-exports.ts)
 
 ## Description
 

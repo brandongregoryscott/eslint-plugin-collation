@@ -2,7 +2,7 @@
 
 ## Name
 
-`no-dependency-reexports`
+`no-dependency-reexports` [(Source)](https://github.com/brandongregoryscott/eslint-plugin-collation/blob/main/src/rules/no-dependency-reexports.ts)
 
 ## Description
 
