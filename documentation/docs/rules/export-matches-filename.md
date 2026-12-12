@@ -41,14 +41,17 @@ The rule checks names visible in the current file. Wildcard re-exports without a
 
 ## Options
 
-Enable the rule with `"collation/export-matches-filename": "error"` to require `camelCase` filenames. The `casing` option also accepts `kebab-case`, `PascalCase`, `snake_case`, and `UPPER_CASE`.
+Enable the rule with `"collation/export-matches-filename": "error"` to require `camelCase` filenames. The `casing` option also accepts `kebab-case`, `PascalCase`, `snake_case`, and `UPPER_CASE`. The `ignore` option accepts filename patterns matched with `minimatch`; patterns match the complete filename, including its extension.
 
 ```js
 {
     rules: {
         "collation/export-matches-filename": [
             "error",
-            { casing: "kebab-case" },
+            {
+                casing: "kebab-case",
+                ignore: ["index.ts", "vitest.config.ts"],
+            },
         ],
     },
 }
