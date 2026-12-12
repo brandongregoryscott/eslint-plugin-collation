@@ -3,6 +3,7 @@ import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
 import { first, isEmpty } from "lodash";
 import camelCase from "lodash/camelCase";
 import upperFirst from "lodash/upperFirst";
+import { minimatch } from "minimatch";
 import type { FilenameCasingOptions } from "../utils/filename";
 import { RuleName } from "../enums/rule-name";
 import { declarationNames } from "../utils/ast";
@@ -33,11 +34,14 @@ const exportMatchesFilename = createRule<
     "defaultMismatch" | "filenameMismatch" | "namedMismatch"
 >({
     create(context, parameter) {
-        const [{ casing = "camelCase" }] = parameter;
+        const [{ casing = "camelCase", ignore = [] }] = parameter;
 
         const file = Filename.parts(context);
 
-        if (file == null) {
+        if (
+            file == null ||
+            ignore.some((pattern) => minimatch(file.name, pattern))
+        ) {
             return {};
         }
 

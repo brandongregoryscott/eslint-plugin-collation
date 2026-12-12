@@ -283,6 +283,20 @@ ruleTester.run("export-matches-filename", exportMatchesFilename, {
             `,
             filename: "<text>",
         },
+        {
+            code: codeBlock`
+                export default function wrong() {}
+            `,
+            filename: "index.ts",
+            options: [{ ignore: ["index.ts"] }],
+        },
+        {
+            code: codeBlock`
+                export const wrong = 1;
+            `,
+            filename: "user-service.test.ts",
+            options: [{ casing: "kebab-case", ignore: ["*.test.ts"] }],
+        },
     ],
 });
 
