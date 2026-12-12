@@ -1,3 +1,4 @@
+import { minimatch } from "minimatch";
 import type { FilenameCasingOptions } from "../utils/filename";
 import { RuleName } from "../enums/rule-name";
 import { Filename } from "../utils/filename";
@@ -8,10 +9,14 @@ const consistentFilenameCasing = createRule<
     "filenameMismatch"
 >({
     create(context, options) {
-        const [{ casing = "camelCase" }] = options;
+        const [{ casing = "camelCase", ignore = [] }] = options;
         const file = Filename.parts(context);
 
-        if (file == null || file.stem === Filename.CASINGS[casing](file.stem)) {
+        if (
+            file == null ||
+            ignore.some((pattern) => minimatch(file.name, pattern)) ||
+            file.stem === Filename.CASINGS[casing](file.stem)
+        ) {
             return {};
         }
 

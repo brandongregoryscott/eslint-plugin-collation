@@ -10,14 +10,17 @@ Require filename stems to use the configured casing. The rule strips extensions 
 
 ## Options
 
-The `casing` option defaults to `camelCase`. It also accepts `kebab-case`, `PascalCase`, `snake_case`, and `UPPER_CASE`.
+The `casing` option defaults to `camelCase`. It also accepts `kebab-case`, `PascalCase`, `snake_case`, and `UPPER_CASE`. The `ignore` option accepts filename patterns matched with `minimatch`; patterns match the complete filename, including its extension.
 
 ```js
 {
     rules: {
         "collation/consistent-filename-casing": [
             "error",
-            { casing: "kebab-case" },
+            {
+                casing: "kebab-case",
+                ignore: ["*.test.ts", "vitest.config.ts"],
+            },
         ],
     },
 }
