@@ -45,5 +45,15 @@ ruleTester.run("consistent-filename-casing", consistentFilenameCasing, {
             code: "declare const userService: object;",
             filename: "userService.d.mts",
         },
+        {
+            code: SCRIPT,
+            filename: "src/foo-service.test.ts",
+            options: [{ casing: "kebab-case", ignore: ["*.test.ts"] }],
+        },
+        {
+            code: SCRIPT,
+            filename: "src/vitest.config.ts",
+            options: [{ casing: "kebab-case", ignore: ["vitest.config.ts"] }],
+        },
     ],
 });

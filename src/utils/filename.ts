@@ -6,7 +6,10 @@ import upperFirst from "lodash/upperFirst";
 import { existsSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 
-type FilenameCasingOptions = { casing?: keyof typeof Filename.CASINGS };
+type FilenameCasingOptions = {
+    casing?: keyof typeof Filename.CASINGS;
+    ignore?: string[];
+};
 
 class Filename {
     static readonly CASINGS = {
@@ -21,6 +24,7 @@ class Filename {
         additionalProperties: false,
         properties: {
             casing: { enum: Object.keys(Filename.CASINGS), type: "string" },
+            ignore: { items: { type: "string" }, type: "array" },
         },
         type: "object",
     } as const;
