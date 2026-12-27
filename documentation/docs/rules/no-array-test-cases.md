@@ -10,8 +10,6 @@ Requires the cases passed to `each` and `for` to be objects, so every value has 
 
 Single values such as `it.each(["a", "b"])` and template tables are allowed. Tables declared as a `const` in the same file are checked too. Tables that are imported or built at run time, such as with `map`, are not.
 
-There is no automatic fix, because the names of the properties are up to you.
-
 ## Example
 
 The rule reports this table.
