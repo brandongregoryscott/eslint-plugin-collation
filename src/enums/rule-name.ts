@@ -3,6 +3,7 @@ enum RuleName {
     ExhaustiveIndex = "exhaustive-index",
     ExportMatchesFilename = "export-matches-filename",
     GroupExports = "group-exports",
+    NoArrayTestCases = "no-array-test-cases",
     NoDefaultExport = "no-default-export",
     NoDependencyReexports = "no-dependency-reexports",
     NoDestructuredParameter = "no-destructured-parameter",
