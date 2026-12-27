@@ -1,3 +1,4 @@
+import type { FlatConfig } from "@typescript-eslint/utils/ts-eslint";
 import { LODASH_IMPORTS } from "./constants/lodash-imports";
 import { TWILIO_PASTE_IMPORTS } from "./constants/twilio-paste-imports";
 import { RuleName } from "./enums/rule-name";
@@ -22,6 +23,9 @@ import { sortDependencyList } from "./rules/sort-dependency-list";
 import { sortExports } from "./rules/sort-exports";
 import { sortModule } from "./rules/sort-module";
 
+// Tests, test utilities and tool configs are named after what they cover or configure.
+const FILENAME_EXCEPTIONS = ["*.{config,spec,test,test-utils}.*"];
+
 const preferImportLodash = {
     plugins: ["collation"],
     rules: {
@@ -38,24 +42,12 @@ const preferImportTwilioPaste = {
 
 const recommended = {
     plugins: ["collation"],
-    rules: {
-        "collation/group-exports": "warn",
-        "collation/no-default-export": "warn",
-        "collation/no-inline-export": "warn",
-        "collation/sort-dependency-list": "warn",
-        "collation/sort-exports": "warn",
-    },
+    rules: recommendedRules("warn"),
 };
 
 const strict = {
     plugins: ["collation"],
-    rules: {
-        "collation/group-exports": "error",
-        "collation/no-default-export": "error",
-        "collation/no-inline-export": "error",
-        "collation/sort-dependency-list": "error",
-        "collation/sort-exports": "error",
-    },
+    rules: recommendedRules("error"),
 };
 
 const preferLodashConfig = {
@@ -100,5 +92,40 @@ const rules = {
     [RuleName.SortExports]: sortExports,
     [RuleName.SortModule]: sortModule,
 };
+
+/**
+ * Leaves out `prefer-import`, which needs its own options, `prefer-lodash`, which needs type
+ * information, and `no-destructured-props-parameter`, which `no-destructured-parameter` covers.
+ */
+function recommendedRules(severity: "error" | "warn"): FlatConfig.Rules {
+    return {
+        "collation/consistent-filename-casing": [
+            severity,
+            { casing: "kebab-case", ignore: FILENAME_EXCEPTIONS },
+        ],
+        "collation/exhaustive-index": severity,
+        "collation/export-matches-filename": [
+            severity,
+            {
+                casing: "kebab-case",
+                ignore: ["index.*", ...FILENAME_EXCEPTIONS],
+            },
+        ],
+        "collation/group-exports": severity,
+        "collation/no-array-test-cases": severity,
+        "collation/no-default-export": severity,
+        "collation/no-dependency-reexports": severity,
+        "collation/no-destructured-parameter": severity,
+        "collation/no-inline-export": severity,
+        "collation/no-inline-object-type": severity,
+        "collation/no-jsx-returning-helpers": severity,
+        "collation/prefer-conditional-render": severity,
+        "collation/prefer-native-private-syntax": severity,
+        "collation/single-component-per-module": severity,
+        "collation/sort-dependency-list": severity,
+        "collation/sort-exports": severity,
+        "collation/sort-module": severity,
+    };
+}
 
 export { configs, rules };

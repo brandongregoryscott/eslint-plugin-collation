@@ -31,28 +31,64 @@ ESLint plugin for making your code easier to read, with autofix and TypeScript s
 ## Installation
 
 ```sh
-npm install eslint eslint-plugin-collation @typescript-eslint/parser --save-dev
+npm install eslint eslint-plugin-collation typescript-eslint --save-dev
 ```
 
 ## Usage
 
-Add `collation` to the plugins and rules section of your `.eslintrc` configuration file. You can omit the `eslint-plugin-` prefix:
+Add the plugin and its recommended rules to your `eslint.config.mjs` file:
 
-```json
-{
-    "parser": "@typescript-eslint/parser",
-    "plugins": ["collation"],
-    "rules": {
-        "collation/group-exports": "warn",
-        "collation/no-default-export": "warn",
-        "collation/no-inline-export": "warn",
-        "collation/sort-dependency-list": "warn",
-        "collation/sort-exports": "warn"
-    }
-}
+```js
+import collation from "eslint-plugin-collation";
+import tsEslint from "typescript-eslint";
+
+export default [
+    {
+        files: ["**/*.{js,jsx,ts,tsx}"],
+        languageOptions: { parser: tsEslint.parser },
+        plugins: { collation },
+        rules: collation.configs.recommended.rules,
+    },
+];
 ```
 
-> :warning: You will need to specify `@typescript-eslint/parser` in your `.eslintrc` file even if you aren't using TypeScript.
+`recommended` reports warnings, and `strict` reports the same rules as errors. To pick your own rules, copy this list instead:
+
+```js
+const FILENAME_EXCEPTIONS = ["*.{config,spec,test,test-utils}.*"];
+
+const rules = {
+    "collation/consistent-filename-casing": [
+        "warn",
+        { casing: "kebab-case", ignore: FILENAME_EXCEPTIONS },
+    ],
+    "collation/exhaustive-index": "warn",
+    "collation/export-matches-filename": [
+        "warn",
+        { casing: "kebab-case", ignore: ["index.*", ...FILENAME_EXCEPTIONS] },
+    ],
+    "collation/group-exports": "warn",
+    "collation/no-array-test-cases": "warn",
+    "collation/no-default-export": "warn",
+    "collation/no-dependency-reexports": "warn",
+    "collation/no-destructured-parameter": "warn",
+    "collation/no-inline-export": "warn",
+    "collation/no-inline-object-type": "warn",
+    "collation/no-jsx-returning-helpers": "warn",
+    "collation/prefer-conditional-render": "warn",
+    "collation/prefer-native-private-syntax": "warn",
+    "collation/single-component-per-module": "warn",
+    "collation/sort-dependency-list": "warn",
+    "collation/sort-exports": "warn",
+    "collation/sort-module": "warn",
+};
+```
+
+These rules are not in either config:
+
+-   `collation/prefer-lodash` needs type information. Set `parserOptions.projectService`, then add `"collation/prefer-lodash": "warn"`.
+-   `collation/prefer-import` does nothing without options.
+-   `collation/no-destructured-props-parameter` is already covered by `collation/no-destructured-parameter`.
 
 ## Rules
 

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import tsEslint from "typescript-eslint";
 import { afterAll, describe, expect, it } from "vitest";
 import { RuleName } from "../enums/rule-name";
-import { configs, rules } from "../index";
+import { rules } from "../index";
 import { RuleTester, runAutofixTwice } from "../test/test-utils";
 
 describe("exhaustive-index", () => {
@@ -396,13 +396,4 @@ describe("exhaustive-index", () => {
             });
         }
     );
-
-    it("leaves exhaustive-index opt-in", () => {
-        expect(configs.recommended.rules).not.toHaveProperty([
-            "collation/exhaustive-index",
-        ]);
-        expect(configs.strict.rules).not.toHaveProperty([
-            "collation/exhaustive-index",
-        ]);
-    });
 });
