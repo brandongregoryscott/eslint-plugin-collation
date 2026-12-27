@@ -17,22 +17,13 @@ import {
     isSpreadElement,
     isStaticBlock,
     isTSDeclareFunction,
-    isTSExpressionWrapper,
     isTSInterfaceDeclaration,
-    isTSTypeAssertion,
+    unwrapExpression,
 } from "./node-utils";
 
 type ModuleStatement = TSESTree.Program["body"][number];
 
 type Evaluation = "barrier" | "eager" | "hoisted" | "passive";
-
-function unwrapExpression(node: TSESTree.Node): TSESTree.Node {
-    if (isTSExpressionWrapper(node) || isTSTypeAssertion(node)) {
-        return unwrapExpression(node.expression);
-    }
-
-    return node;
-}
 
 function reorderStatements(
     original: ModuleStatement[],
@@ -375,4 +366,4 @@ function canContinueStatement(
 }
 
 export type { ModuleStatement };
-export { reorderStatements, unwrapExpression };
+export { reorderStatements };

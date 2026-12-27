@@ -452,6 +452,17 @@ function isVariableDeclarator(
     return node?.type === AST_NODE_TYPES.VariableDeclarator;
 }
 
+/** Removes TypeScript wrappers, such as `as const`, `satisfies` and `<const>`. */
+function unwrapExpression(node: TSESTree.Node): TSESTree.Node;
+function unwrapExpression(node: null | TSESTree.Node): null | TSESTree.Node;
+function unwrapExpression(node: null | TSESTree.Node): null | TSESTree.Node {
+    if (isTSExpressionWrapper(node) || isTSTypeAssertion(node)) {
+        return unwrapExpression(node.expression);
+    }
+
+    return node;
+}
+
 export {
     isArrayExpression,
     isArrayPattern,
@@ -527,4 +538,5 @@ export {
     isUnaryExpression,
     isVariableDeclaration,
     isVariableDeclarator,
+    unwrapExpression,
 };

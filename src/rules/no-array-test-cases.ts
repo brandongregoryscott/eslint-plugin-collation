@@ -6,8 +6,8 @@ import {
     isCallExpression,
     isIdentifier,
     isMemberExpression,
-    isTSExpressionWrapper,
     isVariableDeclarator,
+    unwrapExpression,
 } from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
 
@@ -32,7 +32,7 @@ const noArrayTestCases = createRule({
                 if (
                     isArrayExpression(cases) &&
                     cases.elements.some((element) =>
-                        isArrayExpression(unwrap(element))
+                        isArrayExpression(unwrapExpression(element))
                     )
                 ) {
                     context.report({
@@ -84,7 +84,7 @@ function resolveTable(
     table: TSESTree.Node,
     source: Readonly<TSESLint.SourceCode>
 ): null | TSESTree.Node {
-    const node = unwrap(table);
+    const node = unwrapExpression(table);
 
     if (!isIdentifier(node)) {
         return node;
@@ -96,19 +96,8 @@ function resolveTable(
     return isVariableDeclarator(definition) &&
         isIdentifier(definition.id) &&
         definition.parent.kind === "const"
-        ? unwrap(definition.init)
+        ? unwrapExpression(definition.init)
         : null;
-}
-
-/** Removes TypeScript wrappers, such as `as const` and `satisfies`. */
-function unwrap(node: null | TSESTree.Node): null | TSESTree.Node {
-    let current = node;
-
-    while (isTSExpressionWrapper(current)) {
-        current = current.expression;
-    }
-
-    return current;
 }
 
 export { noArrayTestCases };

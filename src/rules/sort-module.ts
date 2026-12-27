@@ -5,10 +5,7 @@ import last from "lodash/last";
 import sortBy from "lodash/sortBy";
 import type { ModuleStatement } from "../utils/module-order-fixer";
 import { RuleName } from "../enums/rule-name";
-import {
-    reorderStatements,
-    unwrapExpression,
-} from "../utils/module-order-fixer";
+import { reorderStatements } from "../utils/module-order-fixer";
 import {
     isArrowFunctionExpression,
     isAssignmentPattern,
@@ -35,6 +32,7 @@ import {
     isTSTypeAliasDeclaration,
     isTSTypeReference,
     isVariableDeclaration,
+    unwrapExpression,
 } from "../utils/node-utils";
 import { ReactComponentDetector } from "../utils/react-component-detector";
 import { createRule } from "../utils/rule-utils";

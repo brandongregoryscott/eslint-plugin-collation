@@ -1,8 +1,14 @@
 import { codeBlock } from "common-tags";
-import { createTsxRuleTester } from "../test/test-utils";
+import tsEslint from "typescript-eslint";
+import { createTsxRuleTester, RuleTester } from "../test/test-utils";
 import { noArrayTestCases } from "./no-array-test-cases";
 
 const ruleTester = createTsxRuleTester();
+
+// Angle-bracket assertions don't parse in TSX.
+const tsRuleTester = new RuleTester({
+    languageOptions: { parser: tsEslint.parser },
+});
 
 const ERRORS = [{ messageId: "noArrayTestCases" as const }];
 
@@ -107,6 +113,27 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
         {
             code: "it.each()('accepts', () => {});",
             name: "ignores calls without a table",
+        },
+    ],
+});
+
+tsRuleTester.run("noArrayTestCases in TypeScript files", noArrayTestCases, {
+    invalid: [
+        {
+            code: 'it.each(<const>[["a", 1]])("accepts %s", (name, count) => {});',
+            errors: ERRORS,
+            name: "reports tables with angle-bracket assertions",
+        },
+        {
+            code: 'it.each([, <const>["a", 1]])("accepts %s", (name, count) => {});',
+            errors: ERRORS,
+            name: "reports rows with angle-bracket assertions, next to array holes",
+        },
+    ],
+    valid: [
+        {
+            code: 'it.each(<const>[{ name: "a" }])("accepts $name", (testCase) => {});',
+            name: "allows objects in tables with angle-bracket assertions",
         },
     ],
 });
