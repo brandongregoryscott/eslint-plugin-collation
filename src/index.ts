@@ -5,6 +5,7 @@ import { consistentFilenameCasing } from "./rules/consistent-filename-casing";
 import { exhaustiveIndex } from "./rules/exhaustive-index";
 import { exportMatchesFilename } from "./rules/export-matches-filename";
 import { groupExports } from "./rules/group-exports";
+import { noArrayTestCases } from "./rules/no-array-test-cases";
 import { noDefaultExport } from "./rules/no-default-export";
 import { noDependencyReexports } from "./rules/no-dependency-reexports";
 import { noDestructuredParameter } from "./rules/no-destructured-parameter";
@@ -82,6 +83,7 @@ const rules = {
     [RuleName.ExhaustiveIndex]: exhaustiveIndex,
     [RuleName.ExportMatchesFilename]: exportMatchesFilename,
     [RuleName.GroupExports]: groupExports,
+    [RuleName.NoArrayTestCases]: noArrayTestCases,
     [RuleName.NoDefaultExport]: noDefaultExport,
     [RuleName.NoDependencyReexports]: noDependencyReexports,
     [RuleName.NoDestructuredParameter]: noDestructuredParameter,
