@@ -160,32 +160,32 @@ ruleTester.run("sortDependencyList", sortDependencyList, {
         },
         {
             code: codeBlock`
-                useEffect(() => {}, [setProject, handleOpenDialog, project.name])
+                useEffect(() => {}, [setValue, handleChange, item.name])
             `,
             errors: [{ messageId: "sortDependencyList" }],
             name: "should report errors for useEffect with unsorted dependency list with nested property access",
             output: codeBlock`
-                useEffect(() => {}, [handleOpenDialog, project.name, setProject])
+                useEffect(() => {}, [handleChange, item.name, setValue])
             `,
         },
         {
             code: codeBlock`
-                useEffect(() => {}, [theme.colors.gray900, setProject])
+                useEffect(() => {}, [theme.colors.primary, setValue])
             `,
             errors: [{ messageId: "sortDependencyList" }],
             name: "should report errors for useEffect with unsorted dependency list with deeply nested property access",
             output: codeBlock`
-                useEffect(() => {}, [setProject, theme.colors.gray900])
+                useEffect(() => {}, [setValue, theme.colors.primary])
             `,
         },
         {
             code: codeBlock`
-                useEffect(() => {}, [theme.colors.gray900, theme.border.default])
+                useEffect(() => {}, [theme.colors.primary, theme.border.default])
             `,
             errors: [{ messageId: "sortDependencyList" }],
             name: "should properly sort identifiers with same starting property access value",
             output: codeBlock`
-                useEffect(() => {}, [theme.border.default, theme.colors.gray900])
+                useEffect(() => {}, [theme.border.default, theme.colors.primary])
             `,
         },
     ],
@@ -286,7 +286,7 @@ ruleTester.run("sortDependencyList", sortDependencyList, {
         },
         {
             code: codeBlock`
-                useEffect(redirectUnauthenticatedUser, [,user])
+                useEffect(callback, [,value])
             `,
             // See: https://github.com/brandongregoryscott/eslint-plugin-collation/issues/52#issuecomment-1151937166
             name: "should not crash on sparse array",

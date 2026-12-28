@@ -152,24 +152,24 @@ ruleTester.run("noInlineExport", noInlineExport, {
         },
         {
             code: codeBlock`
-                declare module "opus-media-recorder" {
-                    export interface OpusMediaRecorderWorkerOptions {
-                        OggOpusEncoderWasmPath: string;
-                        WebMOpusEncoderWasmPath: string;
-                        encoderWorkerFactory: () => Worker;
+                declare module "foo" {
+                    export interface FooOptions {
+                        bar: string;
+                        baz: string;
+                        createFoo: () => Foo;
                     }
                 }
             `,
             errors: [{ messageId: "noInlineExport" }],
             name: "should move inline export to end of module scope in declarations file",
             output: codeBlock`
-            declare module "opus-media-recorder" {
-                interface OpusMediaRecorderWorkerOptions {
-                    OggOpusEncoderWasmPath: string;
-                    WebMOpusEncoderWasmPath: string;
-                    encoderWorkerFactory: () => Worker;
+            declare module "foo" {
+                interface FooOptions {
+                    bar: string;
+                    baz: string;
+                    createFoo: () => Foo;
                 }
-            export { OpusMediaRecorderWorkerOptions };
+            export { FooOptions };
             }
             `,
         },
@@ -220,7 +220,7 @@ ruleTester.run("noInlineExport", noInlineExport, {
             code: codeBlock`
                 declare global {
                     interface Window {
-                        analytics: import("@segment/analytics-next").Analytics;
+                        foo: import("foo").Foo;
                     }
                 }
 

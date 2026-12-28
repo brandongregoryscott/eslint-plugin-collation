@@ -354,9 +354,9 @@ export { c } from './x';`,
         },
         {
             code: codeBlock`
-                export { default as useSiteMetadata } from "./use-site-metadata";
-                export { default as useCategoriesList } from "./use-categories-list";
-                export { default as useTagsList } from "./use-tags-list";
+                export { default as foo } from "./foo";
+                export { default as bar } from "./bar";
+                export { default as baz } from "./baz";
             `,
             name: "should not report errors for exports from separate modules",
         },

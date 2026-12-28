@@ -460,8 +460,8 @@ ruleTester.run("preferLodash", preferLodash, {
         },
         {
             code: codeBlock`
-                declare const layers: { events: { time: number }[] }[];
-                const result = layers.flatMap(layer => layer.events.map(event => ({
+                declare const groups: { events: { time: number }[] }[];
+                const result = groups.flatMap(group => group.events.map(event => ({
                     time: event.time,
                 }))).sort((left, right) => left.time - right.time);
             `,
@@ -474,8 +474,8 @@ ruleTester.run("preferLodash", preferLodash, {
                             messageId: "reviewReplacement",
                             output: codeBlock`
                         import { sortBy } from "lodash";
-                        declare const layers: { events: { time: number }[] }[];
-                        const result = sortBy(layers.flatMap(layer => layer.events.map(event => ({
+                        declare const groups: { events: { time: number }[] }[];
+                        const result = sortBy(groups.flatMap(group => group.events.map(event => ({
                             time: event.time,
                         }))), (left) => left.time);
                     `,
@@ -489,9 +489,9 @@ ruleTester.run("preferLodash", preferLodash, {
         {
             code: codeBlock`
                 import { sortBy as sorted } from "lodash-es";
-                declare const events: { position: { time: number } }[];
+                declare const events: { details: { time: number } }[];
                 events.sort(function (left, right) {
-                    return left.position.time - right.position.time;
+                    return left.details.time - right.details.time;
                 });
             `,
             errors: [
@@ -503,8 +503,8 @@ ruleTester.run("preferLodash", preferLodash, {
                             messageId: "reviewReplacement",
                             output: codeBlock`
                         import { sortBy as sorted } from "lodash-es";
-                        declare const events: { position: { time: number } }[];
-                        sorted(events, (left) => left.position.time);
+                        declare const events: { details: { time: number } }[];
+                        sorted(events, (left) => left.details.time);
                     `,
                         },
                     ],
@@ -1261,7 +1261,7 @@ ruleTester.run("preferLodash", preferLodash, {
         },
         {
             code: codeBlock`
-                const result = [{ kind: "kick" }, { kind: "snare" }].reduce((groups, item) => {
+                const result = [{ kind: "foo" }, { kind: "bar" }].reduce((groups, item) => {
                     (groups[item.kind] ??= []).push(item);
                     return groups;
                 }, {} as Record<string, { kind: string }[]>);
@@ -1269,12 +1269,12 @@ ruleTester.run("preferLodash", preferLodash, {
             errors: [{ messageId: "preferLodash" }],
             output: codeBlock`
                 import { groupBy } from "lodash";
-                const result = groupBy([{ kind: "kick" }, { kind: "snare" }], (item) => item.kind);
+                const result = groupBy([{ kind: "foo" }, { kind: "bar" }], (item) => item.kind);
             `,
         },
         {
             code: codeBlock`
-                const result = [{ kind: "kick" }].reduce((groups, item) => {
+                const result = [{ kind: "foo" }].reduce((groups, item) => {
                     (groups[item.kind] ||= []).push(item);
                     return groups;
                 }, {} as Record<string, { kind: string }[]>);
@@ -1282,7 +1282,7 @@ ruleTester.run("preferLodash", preferLodash, {
             errors: [{ messageId: "preferLodash" }],
             output: codeBlock`
                 import { groupBy } from "lodash";
-                const result = groupBy([{ kind: "kick" }], (item) => item.kind);
+                const result = groupBy([{ kind: "foo" }], (item) => item.kind);
             `,
         },
         {
@@ -1361,7 +1361,7 @@ ruleTester.run("preferLodash", preferLodash, {
         },
         {
             code: codeBlock`
-                const result = [{ kind: "kick" }].reduce((groups, item) => {
+                const result = [{ kind: "foo" }].reduce((groups, item) => {
                     /* keep */ (groups[item.kind] ??= []).push(item);
                     return groups;
                 }, {} as Record<string, { kind: string }[]>);
@@ -2393,13 +2393,13 @@ ruleTester.run("preferLodash", preferLodash, {
             }
         `,
         codeBlock`
-            const result = [{ kind: "kick" }].reduce((groups, item, index) => {
+            const result = [{ kind: "foo" }].reduce((groups, item, index) => {
                 (groups[item.kind] ??= []).push(item);
                 return groups;
             }, {} as Record<string, { kind: string }[]>);
         `,
         codeBlock`
-            const result = [{ kind: "kick" }].reduce(
+            const result = [{ kind: "foo" }].reduce(
                 (groups, item) => {
                     (groups[item.kind] ??= []).push(item);
                     return groups;
@@ -2423,7 +2423,7 @@ ruleTester.run("preferLodash", preferLodash, {
                 }
             }
             const groups = new Cache();
-            const items = [{ kind: "kick" }];
+            const items = [{ kind: "foo" }];
             items.forEach((item) =>
                 groups.set(item.kind, [...(groups.get(item.kind) ?? []), item])
             );
@@ -2672,7 +2672,7 @@ describe("collection rewrite integration", () => {
             }
         `,
         codeBlock`
-            const result = [{ kind: "kick" }, { kind: "snare" }, { kind: "kick" }].reduce(
+            const result = [{ kind: "foo" }, { kind: "bar" }, { kind: "foo" }].reduce(
                 (groups, item) => {
                     (groups[item.kind] ??= []).push(item);
                     return groups;
