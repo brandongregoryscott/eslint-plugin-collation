@@ -25,18 +25,18 @@ ruleTester.run(
                 export type * from "@example/library/types";
             `,
             codeBlock`
-                export type { Sample as Stored } from "@example/library";
+                export type { Item as Renamed } from "@example/library";
             `,
             codeBlock`
-                export { type Sample } from "@example/library";
+                export { type Item } from "@example/library";
             `,
             codeBlock`
                 export * as Library from "@example/library";
             `,
             codeBlock`
-                import type { Sample as Stored } from "@example/library";
+                import type { Item as Renamed } from "@example/library";
 
-                export type { Stored as Sample };
+                export type { Renamed as Item };
             `,
             codeBlock`
                 import { Button } from "ui-library";
@@ -59,20 +59,20 @@ ruleTester.run(
                 export default UI.Button;
             `,
             codeBlock`
-                export type Sample = import("@example/library").Sample;
+                export type Item = import("@example/library").Item;
             `,
             codeBlock`
                 import type * as Library from "@example/library";
 
-                type Stored = Library.Sample;
+                type Renamed = Library.Item;
 
-                export type { Stored as Sample };
+                export type { Renamed as Item };
             `,
             codeBlock`
-                type Sample = import("@example/library").Sample;
-                type Stored = Sample;
+                type Item = import("@example/library").Item;
+                type Renamed = Item;
 
-                export type { Stored };
+                export type { Renamed };
             `,
             codeBlock`
                 export import Library = require("@example/library");
@@ -99,7 +99,7 @@ ruleTester.run(
                 Button();
             `,
             codeBlock`
-                export type * from "./playback/index.js";
+                export type * from "./helpers/index.js";
             `,
             codeBlock`
                 export * as Helpers from "../helpers.js";
@@ -108,9 +108,9 @@ ruleTester.run(
                 export { Button } from "@/components";
             `,
             codeBlock`
-                import type { Sample } from "./sample.js";
+                import type { Item } from "./item.js";
 
-                export type { Sample };
+                export type { Item };
             `,
             codeBlock`
                 import { Button } from "@/components";
@@ -118,27 +118,27 @@ ruleTester.run(
                 export default Button;
             `,
             codeBlock`
-                export type Sample = import("./sample.js").Sample;
+                export type Item = import("./item.js").Item;
             `,
             codeBlock`
-                import type { Sample } from "@example/library";
+                import type { Item } from "@example/library";
 
-                export type SampleName = Pick<Sample, "name">;
+                export type ItemName = Pick<Item, "name">;
             `,
             codeBlock`
-                import type { Sample } from "@example/library";
+                import type { Item } from "@example/library";
 
-                export type Samples = { values: Sample[] };
+                export type Items = { values: Item[] };
             `,
             codeBlock`
-                import type { Sample } from "@example/library";
+                import type { Item } from "@example/library";
 
-                export type Identity<Sample> = Sample;
+                export type Identity<Item> = Item;
             `,
             codeBlock`
-                import type { Sample } from "@example/library";
+                import type { Item } from "@example/library";
 
-                export type Samples = import("@example/library").Sample[];
+                export type Items = import("@example/library").Item[];
             `,
             codeBlock`
                 type First = Second;

@@ -14,22 +14,22 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
         {
             code: codeBlock`
                 export type Output = string;
-                const overlap = async (options: { output: Output }) => {};
+                const foo = async (options: { output: Output }) => {};
             `,
             errors: [{ messageId: "noInlineObjectType" }],
             name: "extracts a named async arrow parameter using a module-scope type",
             output: codeBlock`
                 export type Output = string;
-                type OverlapOptions = { output: Output };
+                type FooOptions = { output: Output };
 
-                const overlap = async (options: OverlapOptions) => {};
+                const foo = async (options: FooOptions) => {};
             `,
         },
         {
             code: codeBlock`
                 const mocks = vi.hoisted(() => ({
                     render: vi.fn(async ({ output }: { output: string }) => {
-                        await writeFile(output, "audio");
+                        await writeFile(output, "content");
                     }),
                 }));
             `,
@@ -40,7 +40,7 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
 
                 const mocks = vi.hoisted(() => ({
                     render: vi.fn(async ({ output }: RenderParams) => {
-                        await writeFile(output, "audio");
+                        await writeFile(output, "content");
                     }),
                 }));
             `,
@@ -399,18 +399,18 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
         },
         {
             code: codeBlock`
-                function Editor({ ready, signal, state }: { ready: () => void; signal?: AbortSignal; state: string }) {
-                    return <div>{state}</div>;
+                function Panel({ onClose, signal, title }: { onClose: () => void; signal?: AbortSignal; title: string }) {
+                    return <div>{title}</div>;
                 }
             `,
             errors: [{ messageId: "noInlineObjectType" }],
-            filename: "editor.tsx",
+            filename: "panel.tsx",
             name: "should extract inline props from a destructured TSX component parameter",
             output: codeBlock`
-                type EditorParams = { ready: () => void; signal?: AbortSignal; state: string };
+                type PanelParams = { onClose: () => void; signal?: AbortSignal; title: string };
 
-                function Editor({ ready, signal, state }: EditorParams) {
-                    return <div>{state}</div>;
+                function Panel({ onClose, signal, title }: PanelParams) {
+                    return <div>{title}</div>;
                 }
             `,
         },

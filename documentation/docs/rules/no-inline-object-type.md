@@ -82,18 +82,18 @@ function foo(options: FooOptions) {}
 ### Destructured parameters
 
 ```tsx
-function Editor({ state }: { state: string }) {
-    return <div>{state}</div>;
+function Panel({ title }: { title: string }) {
+    return <div>{title}</div>;
 }
 ```
 
 will be transformed to:
 
 ```tsx
-type EditorParams = { state: string };
+type PanelParams = { title: string };
 
-function Editor({ state }: EditorParams) {
-    return <div>{state}</div>;
+function Panel({ title }: PanelParams) {
+    return <div>{title}</div>;
 }
 ```
 

@@ -247,7 +247,7 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
                 });
             `,
         },
-        ...["16", "false", '"Default"', "null", "1n", "/step/", "{}", "[]"].map(
+        ...["16", "false", '"Default"', "null", "1n", "/foo/", "{}", "[]"].map(
             (literal) => ({
                 code: codeBlock`
                     function find({ value = ${literal} }: Options) {
@@ -299,17 +299,17 @@ ruleTester.run("noDestructuredParameter", noDestructuredParameter, {
         },
         {
             code: codeBlock`
-                function StepGrid({ availableSteps = 16, hideLabels = false, lanes, onToggle, sampleIds }: StepGridProps) {
-                    return availableSteps;
+                function Grid({ columns = 16, hideLabels = false, items, onChange, selectedIds }: GridProps) {
+                    return columns;
                 }
             `,
             errors: [{ messageId: "destructureInBody" }],
             name: "fixes multiple literal defaults in typed component props",
             output: codeBlock`
-                function StepGrid(parameter: StepGridProps) {
-                const { availableSteps = 16, hideLabels = false, lanes, onToggle, sampleIds } = parameter;
+                function Grid(parameter: GridProps) {
+                const { columns = 16, hideLabels = false, items, onChange, selectedIds } = parameter;
 
-                    return availableSteps;
+                    return columns;
                 }
             `,
         },

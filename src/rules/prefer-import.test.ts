@@ -822,14 +822,14 @@ ruleTester.run("prefer-import", preferImport, {
         {
             code: codeBlock`
                 import React, { FC, useEffect, useState } from 'react'
-                import { useQuery } from '@apollo/react-hooks'
+                import { createFoo } from 'foo'
                 import { Button, TBody, THead, Table, Td, Text, Th, Tr, Truncate } from '@twilio-paste/core'
-                import { EmptyState, Pane, Spinner, majorScale, useTheme } from 'evergreen-ui'
-                import moment from 'moment'
-                import useInfiniteScroll from 'hooks/use-infinite-scroll'
-                import useRouter from 'hooks/use-router'
-                import useSpace from 'hooks/use-space'
-                import useWorkspace from 'hooks/use-workspace'
+                import { Bar, BarItem, BarList, createBar, updateBar } from 'bar'
+                import baz from 'baz'
+                import useFoo from 'hooks/use-foo'
+                import useBar from 'hooks/use-bar'
+                import useBaz from 'hooks/use-baz'
+                import useQux from 'hooks/use-qux'
             `,
             errors: [
                 {
@@ -882,17 +882,17 @@ ruleTester.run("prefer-import", preferImport, {
             ],
             output: codeBlock`
                 import React, { FC, useEffect, useState } from 'react'
-                import { useQuery } from '@apollo/react-hooks'
+                import { createFoo } from 'foo'
                 import { TBody, THead, Table, Td, Th, Tr } from '@twilio-paste/core/table';
                 import { Button } from '@twilio-paste/core/button';
                 import { Text } from '@twilio-paste/core/text';
                 import { Truncate } from '@twilio-paste/core/truncate';
-                import { EmptyState, Pane, Spinner, majorScale, useTheme } from 'evergreen-ui'
-                import moment from 'moment'
-                import useInfiniteScroll from 'hooks/use-infinite-scroll'
-                import useRouter from 'hooks/use-router'
-                import useSpace from 'hooks/use-space'
-                import useWorkspace from 'hooks/use-workspace'
+                import { Bar, BarItem, BarList, createBar, updateBar } from 'bar'
+                import baz from 'baz'
+                import useFoo from 'hooks/use-foo'
+                import useBar from 'hooks/use-bar'
+                import useBaz from 'hooks/use-baz'
+                import useQux from 'hooks/use-qux'
             `,
         },
         {

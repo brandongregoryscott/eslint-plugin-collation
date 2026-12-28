@@ -24,14 +24,14 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
         {
             code: codeBlock`
                 it.each([
-                    ["KATSEYE", "katseye"],
-                    ["Beyoncé", "beyonce"],
+                    ["Hello World", "hello-world"],
+                    ["Foo Bar", "foo-bar"],
                 ])("turns %j into %j", (name, slug) => {});
             `,
             errors: suggest(codeBlock`
                 it.each([
-                    { name: "KATSEYE", slug: "katseye" },
-                    { name: "Beyoncé", slug: "beyonce" },
+                    { name: "Hello World", slug: "hello-world" },
+                    { name: "Foo Bar", slug: "foo-bar" },
                 ])("turns $name into $slug", ({ name, slug }) => {});
             `),
             name: "reports a table of arrays once",
@@ -84,8 +84,8 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
                 it.each([
                     // The usual slug.
                     [
-                        "KATSEYE",
-                        "katseye", // Lowercase
+                        "Hello World",
+                        "hello-world", // Lowercase
                     ],
                     ["", /* Nothing to convert */ (null)],
                 ])("%#: %j", (name, slug) => {});
@@ -94,8 +94,8 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
                 it.each([
                     // The usual slug.
                     {
-                        name: "KATSEYE",
-                        slug: "katseye", // Lowercase
+                        name: "Hello World",
+                        slug: "hello-world", // Lowercase
                     },
                     { name: "", /* Nothing to convert */ slug: (null) },
                 ])("%#: $name", ({ name, slug }) => {});
@@ -263,7 +263,7 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
     ],
     valid: [
         {
-            code: 'it.each([{ name: "KATSEYE", slug: "katseye" }])("turns $name into $slug", (testCase) => {});',
+            code: 'it.each([{ name: "Hello World", slug: "hello-world" }])("turns $name into $slug", (testCase) => {});',
             name: "allows objects",
         },
         {
@@ -285,8 +285,8 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
         {
             code: codeBlock`
                 it.each\`
-                    name         | slug
-                    \${"KATSEYE"} | \${"katseye"}
+                    name             | slug
+                    \${"Hello World"} | \${"hello-world"}
                 \`("turns $name into $slug", (testCase) => {});
             `,
             name: "allows template tables, which name their columns",

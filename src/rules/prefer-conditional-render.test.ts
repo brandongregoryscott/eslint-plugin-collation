@@ -102,17 +102,17 @@ ruleTester.run("prefer-conditional-render", preferConditionalRender, {
             {
                 ...typed,
                 input: codeBlock`
-                    type Run = { id: string };
-                    declare const run: Run | null | undefined;
+                    type Item = { id: string };
+                    declare const item: Item | null | undefined;
 
-                    <div>{run ? <Link /> : null}</div>;
+                    <div>{item ? <Link /> : null}</div>;
                 `,
                 name: "fixes a nullable object condition with type information",
                 output: codeBlock`
-                    type Run = { id: string };
-                    declare const run: Run | null | undefined;
+                    type Item = { id: string };
+                    declare const item: Item | null | undefined;
 
-                    <div>{run && <Link />}</div>;
+                    <div>{item && <Link />}</div>;
                 `,
             },
             {
@@ -425,9 +425,9 @@ ruleTester.run("prefer-conditional-render", preferConditionalRender, {
         {
             ...typed,
             input: codeBlock`
-                declare const run: { id: string } | 0 | null;
+                declare const item: { id: string } | 0 | null;
 
-                <div>{run ? <Link /> : null}</div>;
+                <div>{item ? <Link /> : null}</div>;
             `,
             name: "keeps an object condition that could render zero",
         },
