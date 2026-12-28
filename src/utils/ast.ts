@@ -1,5 +1,6 @@
 import type { TSESTree } from "@typescript-eslint/utils";
-import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
+import type { Scope, SourceCode } from "@typescript-eslint/utils/ts-eslint";
+import { ASTUtils } from "@typescript-eslint/utils";
 import isArray from "lodash/isArray";
 import last from "lodash/last";
 import {
@@ -33,6 +34,11 @@ type FunctionNode =
     | TSESTree.TSEmptyBodyFunctionExpression
     | TSESTree.TSFunctionType
     | TSESTree.TSMethodSignature;
+
+type DeclaredVariable = {
+    declarator: TSESTree.VariableDeclarator;
+    variable: Scope.Variable;
+};
 
 type Pattern = TSESTree.ArrayPattern | TSESTree.ObjectPattern;
 
@@ -154,6 +160,21 @@ function declarationNames(node: TSESTree.Node): string[] {
     return [];
 }
 
+function findDeclaration(
+    identifier: TSESTree.Identifier,
+    source: Readonly<SourceCode>
+): DeclaredVariable | undefined {
+    const variable = ASTUtils.findVariable(
+        source.getScope(identifier),
+        identifier
+    );
+    const declarator = variable?.defs[0]?.node;
+
+    return variable !== null && isVariableDeclarator(declarator)
+        ? { declarator, variable }
+        : undefined;
+}
+
 // The list ends immediately after its last specifier, before any import
 // attributes. For an empty list, the first closing brace follows the opener.
 function exportListRange(
@@ -198,6 +219,7 @@ export {
     declarationNames,
     descendants,
     exportListRange,
+    findDeclaration,
     freshName,
     functionName,
     isPattern,

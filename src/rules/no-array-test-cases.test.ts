@@ -88,7 +88,7 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
                         "hello-world", // Lowercase
                     ],
                     ["", /* Nothing to convert */ (null)],
-                ])("%#: %j", (name, slug) => {});
+                ])("%j", (name, slug) => {});
             `,
             errors: suggest(codeBlock`
                 it.each([
@@ -98,9 +98,29 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
                         slug: "hello-world", // Lowercase
                     },
                     { name: "", /* Nothing to convert */ slug: (null) },
-                ])("%#: $name", ({ name, slug }) => {});
+                ])("$name", ({ name, slug }) => {});
             `),
             name: "keeps comments, line breaks and parentheses in the suggestion",
+        },
+        {
+            code: 'it.each([["a"]])("works %#", (value) => {});',
+            errors: suggest(
+                'it.each([{ value: "a" }])("works %#", ({ value }) => {});'
+            ),
+            name: "keeps an index placeholder on its own in the suggestion",
+        },
+        {
+            code: codeBlock`
+                import { it } from "vitest";
+
+                it.each([["a"]])("%# %$: %s", (value) => {});
+            `,
+            errors: suggest(codeBlock`
+                import { it } from "vitest";
+
+                it.each([{ value: "a" }])("%# %$: $value", ({ value }) => {});
+            `),
+            name: "keeps index and test number placeholders in the suggestion for Vitest",
         },
         {
             code: codeBlock`
@@ -188,6 +208,10 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
                 reason: "a row spreads another array",
             },
             {
+                code: 'it.each([...BASE_CASES, ["a", 1]])("accepts %s", (name, count) => {});',
+                reason: "the table spreads other cases",
+            },
+            {
                 code: 'it.each([["a", , 1]])("accepts %s", (name, empty, count) => {});',
                 reason: "a row has a hole",
             },
@@ -206,6 +230,14 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
             {
                 code: 'it.each([["a", 1]])("accepts %s for $5", (name, count) => {});',
                 reason: "the title has a dollar sign",
+            },
+            {
+                code: 'it.each([["a", 1]])("%#: %s", (name, count) => {});',
+                reason: "the title mixes an index with other placeholders, which Jest doesn't fill in",
+            },
+            {
+                code: 'it.each([["a", 1]])("%$: works", (name, count) => {});',
+                reason: "the title has a test number, which Jest only fills in for arrays",
             },
             {
                 code: 'it.each([["a"]])("turns %s into %s", (name) => {});',
@@ -273,6 +305,14 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
         {
             code: 'it.each([undefined, [], ["a"]])("accepts %j", (values) => {});',
             name: "allows arrays mixed with other values, which are passed as they are",
+        },
+        {
+            code: 'it.each([...BASE_CASES, "a"])("accepts %s", (value) => {});',
+            name: "allows single values next to spread cases",
+        },
+        {
+            code: 'it.each([...BASE_CASES])("accepts %s", (value) => {});',
+            name: "ignores tables with only spread cases",
         },
         {
             code: 'it.each([])("accepts %s", (value) => {});',

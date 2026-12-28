@@ -73,6 +73,17 @@ function isConditionalExpression(
     return node?.type === AST_NODE_TYPES.ConditionalExpression;
 }
 
+function isConstAssertion(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSAsExpression | TSESTree.TSTypeAssertion {
+    return (
+        (isTSAsExpression(node) || isTSTypeAssertion(node)) &&
+        isTSTypeReference(node.typeAnnotation) &&
+        isIdentifier(node.typeAnnotation.typeName) &&
+        node.typeAnnotation.typeName.name === "const"
+    );
+}
+
 function isDecorator(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.Decorator {
@@ -482,6 +493,7 @@ export {
     isClassDeclaration,
     isClassExpression,
     isConditionalExpression,
+    isConstAssertion,
     isDecorator,
     isEmptyStatement,
     isExportAllDeclaration,
