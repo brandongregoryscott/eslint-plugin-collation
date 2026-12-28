@@ -295,6 +295,12 @@ function isSuper(
     return node?.type === AST_NODE_TYPES.Super;
 }
 
+function isTemplateLiteral(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TemplateLiteral {
+    return node?.type === AST_NODE_TYPES.TemplateLiteral;
+}
+
 function isThisExpression(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ThisExpression {
@@ -513,6 +519,7 @@ export {
     isSpreadElement,
     isStaticBlock,
     isSuper,
+    isTemplateLiteral,
     isThisExpression,
     isTSAbstractMethodDefinition,
     isTSAsExpression,

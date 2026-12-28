@@ -12,6 +12,13 @@ const tsRuleTester = new RuleTester({
 
 const ERRORS = [{ messageId: "noArrayTestCases" as const }];
 
+const suggest = (output: string) => [
+    {
+        messageId: "noArrayTestCases" as const,
+        suggestions: [{ messageId: "useObjectTestCases" as const, output }],
+    },
+];
+
 ruleTester.run("noArrayTestCases", noArrayTestCases, {
     invalid: [
         {
@@ -21,22 +28,26 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
                     ["Beyoncé", "beyonce"],
                 ])("turns %j into %j", (name, slug) => {});
             `,
-            errors: ERRORS,
+            errors: suggest(codeBlock`
+                it.each([
+                    { name: "KATSEYE", slug: "katseye" },
+                    { name: "Beyoncé", slug: "beyonce" },
+                ])("turns $name into $slug", ({ name, slug }) => {});
+            `),
             name: "reports a table of arrays once",
         },
         {
             code: 'it.each([["a"], ["b"]])("accepts %s", (value) => {});',
-            errors: ERRORS,
+            errors: suggest(
+                'it.each([{ value: "a" }, { value: "b" }])("accepts $value", ({ value }) => {});'
+            ),
             name: "reports arrays with one value",
         },
         {
-            code: 'it.each([{ name: "a" }, ["b"]])("accepts %s", (value) => {});',
-            errors: ERRORS,
-            name: "reports arrays mixed with objects",
-        },
-        {
             code: 'it.each([["a", 1]] as const)("accepts %s", (name, count) => {});',
-            errors: ERRORS,
+            errors: suggest(
+                'it.each([{ name: "a", count: 1 }] as const)("accepts $name", ({ name, count }) => {});'
+            ),
             name: "reports tables marked as const",
         },
         {
@@ -50,9 +61,192 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
 
                 it.each(CASES)("accepts %s", (name, count) => {});
             `,
-            errors: [{ line: 3, messageId: "noArrayTestCases" }],
+            errors: [
+                {
+                    line: 3,
+                    messageId: "noArrayTestCases",
+                    suggestions: [
+                        {
+                            messageId: "useObjectTestCases",
+                            output: codeBlock`
+                                const CASES = [{ name: "a", count: 1 }] as const;
+
+                                it.each(CASES)("accepts $name", ({ name, count }) => {});
+                            `,
+                        },
+                    ],
+                },
+            ],
             name: "reports tables declared as constants",
         },
+        {
+            code: codeBlock`
+                it.each([
+                    // The usual slug.
+                    [
+                        "KATSEYE",
+                        "katseye", // Lowercase
+                    ],
+                    ["", /* Nothing to convert */ (null)],
+                ])("%#: %j", (name, slug) => {});
+            `,
+            errors: suggest(codeBlock`
+                it.each([
+                    // The usual slug.
+                    {
+                        name: "KATSEYE",
+                        slug: "katseye", // Lowercase
+                    },
+                    { name: "", /* Nothing to convert */ slug: (null) },
+                ])("%#: $name", ({ name, slug }) => {});
+            `),
+            name: "keeps comments, line breaks and parentheses in the suggestion",
+        },
+        {
+            code: codeBlock`
+                it.each([[name, ["a"]]])("accepts %s", (name, values) => {});
+            `,
+            errors: suggest(codeBlock`
+                it.each([{ name, values: ["a"] }])("accepts $name", ({ name, values }) => {});
+            `),
+            name: "suggests shorthand properties and leaves nested arrays",
+        },
+        {
+            code: codeBlock`
+                it.each([["a", 1], ["b"], []])("accepts %s", (name: string, count?: number) => {});
+            `,
+            errors: suggest(codeBlock`
+                it.each([{ name: "a", count: 1 }, { name: "b" }, {}])("accepts $name", ({ name, count }: { name: string; count?: number }) => {});
+            `),
+            name: "suggests types for annotated parameters and leaves out missing values",
+        },
+        {
+            code: codeBlock`
+                it.each([["a"]])("works", { timeout: 10 }, async value => {});
+            `,
+            errors: suggest(codeBlock`
+                it.each([{ value: "a" }])("works", { timeout: 10 }, async ({ value }) => {});
+            `),
+            name: "adds parentheses around a bare parameter in the suggestion",
+        },
+        {
+            code: codeBlock`
+                it.for([["a", 1]])("accepts %s", ([name, count], { expect }) => {});
+            `,
+            errors: suggest(codeBlock`
+                it.for([{ name: "a", count: 1 }])("accepts $name", ({ name, count }, { expect }) => {});
+            `),
+            name: "suggests objects for the array pattern of a for callback",
+        },
+        ...[
+            {
+                code: 'it.each<[string, number]>([["a", 1]])("accepts %s", (name, count) => {});',
+                reason: "a type argument describes the rows",
+            },
+            {
+                code: 'it.each([["a", 1]] satisfies Case[])("accepts %s", (name, count) => {});',
+                reason: "a type describes the table",
+            },
+            {
+                code: 'it.each([["a", 1] as Case])("accepts %s", (name, count) => {});',
+                reason: "a type describes a row",
+            },
+            {
+                code: 'it.each([["a", 1]])("accepts %s", handleCase);',
+                reason: "the callback is declared elsewhere",
+            },
+            {
+                code: 'it.each([["a", 1]])("accepts %s", (name) => {});',
+                reason: "a value has no parameter",
+            },
+            {
+                code: 'it.each([["a"]])("accepts %s", (name, done) => {});',
+                reason: "a parameter has no value",
+            },
+            {
+                code: 'it.each([["a", { count: 1 }]])("accepts %s", (name, { count }) => {});',
+                reason: "a parameter is destructured",
+            },
+            {
+                code: 'it.each([["a", 1]])("accepts %s", (name, ...rest) => {});',
+                reason: "a parameter takes the rest",
+            },
+            {
+                code: 'it.each([["a", 1]])("accepts %s", (name: string, count) => {});',
+                reason: "only some parameters are typed",
+            },
+            {
+                code: 'it.each([["a", 1]])("accepts %s", (name, /* Total */ count) => {});',
+                reason: "the parameters have comments",
+            },
+            {
+                code: 'it.each([["a", 1]])("accepts %s", function (name, count) { check(arguments); });',
+                reason: "the callback uses arguments",
+            },
+            {
+                code: 'it.each([["a", ...rest]])("accepts %s", (name, count) => {});',
+                reason: "a row spreads another array",
+            },
+            {
+                code: 'it.each([["a", , 1]])("accepts %s", (name, empty, count) => {});',
+                reason: "a row has a hole",
+            },
+            {
+                code: 'it.each([["a", 1]])(TITLE, (name, count) => {});',
+                reason: "the title is declared elsewhere",
+            },
+            {
+                code: 'it.each([["a", 1]])("ends with %s.", (name, count) => {});',
+                reason: "the title would read a dot as part of the name",
+            },
+            {
+                code: 'it.each([["a", 1]])("accepts %s at 100%%", (name, count) => {});',
+                reason: "the title has an escaped percent sign",
+            },
+            {
+                code: 'it.each([["a", 1]])("accepts %s for $5", (name, count) => {});',
+                reason: "the title has a dollar sign",
+            },
+            {
+                code: 'it.each([["a"]])("turns %s into %s", (name) => {});',
+                reason: "the title has more placeholders than names",
+            },
+            {
+                code: 'it.for([["a", 1]])("accepts %s", (testCase) => {});',
+                reason: "a for callback takes the whole row",
+            },
+            {
+                code: codeBlock`
+                export const CASES = [["a", 1]];
+
+                it.each(CASES)("accepts %s", (name, count) => {});
+            `,
+                reason: "the table is exported",
+            },
+            {
+                code: codeBlock`
+                const CASES = [["a", 1]];
+
+                it.each(CASES)("accepts %s", (name, count) => {});
+                check(CASES);
+            `,
+                reason: "the table is used elsewhere",
+            },
+            {
+                code: codeBlock`
+                const CASES: Case[] = [["a", 1]];
+
+                it.each(CASES)("accepts %s", (name, count) => {});
+            `,
+                reason: "the table has a declared type",
+            },
+        ].map((testCase) => ({
+            code: testCase.code,
+            errors: [
+                { messageId: "noArrayTestCases" as const, suggestions: [] },
+            ],
+            name: `reports without a suggestion when ${testCase.reason}`,
+        })),
         ...[
             "describe.each",
             "it.for",
@@ -75,6 +269,14 @@ ruleTester.run("noArrayTestCases", noArrayTestCases, {
         {
             code: 'it.each(["a", 1, null])("accepts %s", (value) => {});',
             name: "allows single values",
+        },
+        {
+            code: 'it.each([undefined, [], ["a"]])("accepts %j", (values) => {});',
+            name: "allows arrays mixed with other values, which are passed as they are",
+        },
+        {
+            code: 'it.each([])("accepts %s", (value) => {});',
+            name: "allows empty tables",
         },
         {
             code: 'it.each([{ values: ["a", "b"] }])("accepts $values", (testCase) => {});',
@@ -121,12 +323,16 @@ tsRuleTester.run("noArrayTestCases in TypeScript files", noArrayTestCases, {
     invalid: [
         {
             code: 'it.each(<const>[["a", 1]])("accepts %s", (name, count) => {});',
-            errors: ERRORS,
+            errors: suggest(
+                'it.each(<const>[{ name: "a", count: 1 }])("accepts $name", ({ name, count }) => {});'
+            ),
             name: "reports tables with angle-bracket assertions",
         },
         {
             code: 'it.each([, <const>["a", 1]])("accepts %s", (name, count) => {});',
-            errors: ERRORS,
+            errors: suggest(
+                'it.each([, <const>{ name: "a", count: 1 }])("accepts $name", ({ name, count }) => {});'
+            ),
             name: "reports rows with angle-bracket assertions, next to array holes",
         },
     ],

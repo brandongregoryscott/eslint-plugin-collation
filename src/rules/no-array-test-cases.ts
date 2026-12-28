@@ -1,5 +1,6 @@
 import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
 import { ASTUtils } from "@typescript-eslint/utils";
+import isEmpty from "lodash/isEmpty";
 import { RuleName } from "../enums/rule-name";
 import {
     isArrayExpression,
@@ -10,6 +11,7 @@ import {
     unwrapExpression,
 } from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
+import { createObjectTestCasesFix } from "../utils/test-case-fixer";
 
 const TABLE_METHODS = new Set(["each", "for"]);
 
@@ -29,17 +31,26 @@ const noArrayTestCases = createRule({
 
                 const cases = resolveTable(table, source);
 
-                if (
-                    isArrayExpression(cases) &&
-                    cases.elements.some((element) =>
-                        isArrayExpression(unwrapExpression(element))
-                    )
-                ) {
-                    context.report({
-                        messageId: "noArrayTestCases",
-                        node: table,
-                    });
+                if (!isArrayExpression(cases)) {
+                    return;
                 }
+
+                const rows = getArrayRows(cases);
+
+                if (isEmpty(rows)) {
+                    return;
+                }
+
+                const fix = createObjectTestCasesFix(node, rows, source);
+
+                context.report({
+                    messageId: "noArrayTestCases",
+                    node: table,
+                    suggest:
+                        fix !== null
+                            ? [{ fix, messageId: "useObjectTestCases" }]
+                            : [],
+                });
             },
         };
     },
@@ -49,15 +60,29 @@ const noArrayTestCases = createRule({
             description:
                 "Require parameterized test cases to be objects with named properties.",
         },
+        hasSuggestions: true,
         messages: {
             noArrayTestCases:
                 "Use objects with named properties for test cases, instead of arrays.",
+            useObjectTestCases:
+                "Convert to objects named after the callback parameters.",
         },
         schema: [],
         type: "suggestion",
     },
     name: RuleName.NoArrayTestCases,
 });
+
+function getArrayRows(
+    table: TSESTree.ArrayExpression
+): TSESTree.ArrayExpression[] {
+    const elements = table.elements.filter((element) => element !== null);
+    const rows = elements
+        .map((element) => unwrapExpression(element))
+        .filter(isArrayExpression);
+
+    return rows.length === elements.length ? rows : [];
+}
 
 /** Matches `it.each` and modified forms, such as `it.only.each` and `it.skipIf(condition).each`. */
 function isTableMethod(callee: TSESTree.Node): boolean {
