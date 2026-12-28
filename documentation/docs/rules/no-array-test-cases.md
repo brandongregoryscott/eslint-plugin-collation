@@ -20,8 +20,10 @@ The rule reports this table.
 it.each([
     ["Hello World", "hello-world"],
     ["Foo Bar", "foo-bar"],
-])("turns %s into %s", (name, slug) => {
-    expect(createSlug(name)).toBe(slug);
+])("turns %s into %s", (input, expected) => {
+    const result = createSlug(input);
+
+    expect(result).toBe(expected);
 });
 ```
 
@@ -29,9 +31,11 @@ Name each value instead. Test titles can use the names too.
 
 ```ts
 it.each([
-    { name: "Hello World", slug: "hello-world" },
-    { name: "Foo Bar", slug: "foo-bar" },
-])("turns $name into $slug", ({ name, slug }) => {
-    expect(createSlug(name)).toBe(slug);
+    { input: "Hello World", expected: "hello-world" },
+    { input: "Foo Bar", expected: "foo-bar" },
+])("turns $input into $expected", ({ input, expected }) => {
+    const result = createSlug(input);
+
+    expect(result).toBe(expected);
 });
 ```
