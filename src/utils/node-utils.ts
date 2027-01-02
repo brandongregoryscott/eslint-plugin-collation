@@ -379,6 +379,12 @@ function isTSInterfaceDeclaration(
     return node?.type === AST_NODE_TYPES.TSInterfaceDeclaration;
 }
 
+function isTSInterfaceBody(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSInterfaceBody {
+    return node?.type === AST_NODE_TYPES.TSInterfaceBody;
+}
+
 function isTSMethodSignature(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSMethodSignature {
@@ -407,6 +413,12 @@ function isTSParameterProperty(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSParameterProperty {
     return node?.type === AST_NODE_TYPES.TSParameterProperty;
+}
+
+function isTSPropertySignature(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSPropertySignature {
+    return node?.type === AST_NODE_TYPES.TSPropertySignature;
 }
 
 function isTSQualifiedName(
@@ -541,12 +553,14 @@ export {
     isTSExpressionWrapper,
     isTSImportEqualsDeclaration,
     isTSInstantiationExpression,
+    isTSInterfaceBody,
     isTSInterfaceDeclaration,
     isTSMethodSignature,
     isTSModuleBlock,
     isTSNamespaceExportDeclaration,
     isTSNonNullExpression,
     isTSParameterProperty,
+    isTSPropertySignature,
     isTSQualifiedName,
     isTSSatisfiesExpression,
     isTSThisType,

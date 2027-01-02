@@ -6,7 +6,7 @@
 
 ## Description
 
-Enforces extracting inline object types from function parameters and return types into named type aliases.
+Enforces extracting inline object types from function parameters and return types, variable declarations, class fields, and interface properties into named type aliases.
 
 ## Options
 
@@ -20,6 +20,12 @@ Pattern for the generated type name for inline parameter types. Supports the fol
 -   `{{upperFirstParamName}}` - The parameter name with the first letter capitalized
 
 **Default:** `"{{upperFirstFunctionName}}{{upperFirstParamName}}"`
+
+### `declarationTypeNamePattern`
+
+Pattern for the generated type name for inline object types on variable declarations, class fields, and interface properties. Supports `{{declarationName}}` and `{{upperFirstDeclarationName}}` placeholders.
+
+**Default:** `"{{upperFirstDeclarationName}}"`
 
 ### `returnTypeNamePattern`
 
@@ -152,6 +158,40 @@ class MyClass {
 }
 ```
 
+### Variable declarations, class fields, and interface properties
+
+```ts
+const config: { enabled: boolean } = { enabled: true };
+
+class MyClass {
+    options: { id: string } = { id: "" };
+}
+
+interface MyInterface {
+    options: { id: string };
+}
+```
+
+will be transformed to:
+
+```ts
+type Config = { enabled: boolean };
+
+const config: Config = { enabled: true };
+
+type Options = { id: string };
+
+class MyClass {
+    options: Options = { id: "" };
+}
+
+type Options2 = { id: string };
+
+interface MyInterface {
+    options: Options2;
+}
+```
+
 ### Multiple parameters
 
 When a function has multiple parameters with inline object types, each gets a unique type name based on the parameter name:
@@ -173,5 +213,6 @@ function foo(options: FooOptions, config: FooConfig) {}
 
 -   Anonymous callbacks may get an editor suggestion that uses `callback` in the naming pattern.
 -   When a function has multiple inline object types (e.g., multiple parameters or both parameter and return type), each will be extracted separately. Running `eslint --fix` multiple times may be needed to fix all issues.
--   The generated type is inserted directly above the statement containing the function.
+-   The generated type is inserted directly above the containing statement, class, or interface declaration.
+-   Inline object types that capture a class or interface type parameter, or a contextual `this`, are reported but not auto-fixed, since extracting them would move them out of scope.
 -   Using the parameter name in the type pattern (via `{{paramName}}` or `{{upperFirstParamName}}`) ensures unique type names when multiple parameters have inline object types.

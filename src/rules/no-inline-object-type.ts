@@ -1,9 +1,12 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { RuleFixer, Scope } from "@typescript-eslint/utils/ts-eslint";
+import first from "lodash/first";
+import isString from "lodash/isString";
 import upperFirst from "lodash/upperFirst";
 import type { FunctionNode } from "../utils/ast";
 import { RuleName } from "../enums/rule-name";
 import {
+    declarationNames,
     descendants,
     freshName,
     functionName,
@@ -13,14 +16,19 @@ import {
     isAssignmentPattern,
     isCallExpression,
     isIdentifier,
+    isLiteral,
+    isPrivateIdentifier,
     isProperty,
     isThisExpression,
+    isTSInterfaceBody,
+    isTSPropertySignature,
     isTSThisType,
     isTSTypeLiteral,
 } from "../utils/node-utils";
 import { createRule } from "../utils/rule-utils";
 
 type Options = {
+    declarationTypeNamePattern?: string;
     parameterTypeNamePattern?: string;
     returnTypeNamePattern?: string;
 };
@@ -99,110 +107,192 @@ const noInlineObjectType = createRule<
             return true;
         }
 
+        function extract(
+            annotation: TSESTree.TSTypeAnnotation | undefined,
+            target: TSESTree.Node,
+            pattern: string,
+            values: Record<string, string>,
+            fixable: boolean
+        ) {
+            if (!isTSTypeLiteral(annotation?.typeAnnotation)) {
+                return;
+            }
+
+            const type = annotation.typeAnnotation;
+
+            if (!canExtract(type, target)) {
+                context.report({
+                    messageId: "noInlineObjectType",
+                    node: type,
+                });
+
+                return;
+            }
+
+            const base = pattern.replace(
+                /{{(\w+)}}/g,
+                (match, key: string) => values[key] ?? match
+            );
+
+            const typeName = freshName(
+                base,
+                fixable ? usedNames : new Set(usedNames)
+            );
+            // Indentation is left to the formatter; the inserted type and
+            // the target statement may land at column 0 until then.
+
+            const fix = (fixer: RuleFixer) => [
+                fixer.insertTextBefore(
+                    target,
+                    `type ${typeName} = ${source.getText(type)};\n\n`
+                ),
+                fixer.replaceText(type, typeName),
+            ];
+
+            context.report({
+                fix: fixable ? fix : undefined,
+                messageId: "noInlineObjectType",
+                node: type,
+                suggest: fixable
+                    ? undefined
+                    : [
+                          {
+                              data: { typeName },
+                              fix,
+                              messageId: "extractNamedType",
+                          },
+                      ],
+            });
+        }
+
         function check(node: FunctionNode) {
             const stableName = signatureName(node);
             const target = statementContainer(node);
-
+            const fixable = stableName != null;
+            const fallback = stableName ?? "callback";
+            const functionValues = {
+                functionName: fallback,
+                upperFirstFunctionName: upperFirst(fallback),
+            };
+            const params = node.params.map((param) =>
+                isAssignmentPattern(param) ? param.left : param
+            );
             const parameterNames = new Set(
-                node.params.flatMap((param) => {
-                    const left = isAssignmentPattern(param)
-                        ? param.left
-                        : param;
-
-                    return isIdentifier(left) ? [left.name] : [];
-                })
+                params.flatMap((param) =>
+                    isIdentifier(param) ? [param.name] : []
+                )
             );
 
-            const extract = (
-                annotation: TSESTree.TSTypeAnnotation | undefined,
-                paramName?: string
-            ) => {
-                if (!isTSTypeLiteral(annotation?.typeAnnotation)) {
-                    return;
-                }
-
-                const type = annotation.typeAnnotation;
-
-                if (!canExtract(type, target)) {
-                    context.report({
-                        messageId: "noInlineObjectType",
-                        node: type,
-                    });
-
-                    return;
-                }
-
-                const name = stableName ?? "callback";
-                const pattern =
-                    paramName == null
-                        ? options.returnTypeNamePattern ??
-                          "{{upperFirstFunctionName}}Result"
-                        : options.parameterTypeNamePattern ??
-                          "{{upperFirstFunctionName}}{{upperFirstParamName}}";
-
-                const values: Record<string, string> = {
-                    functionName: name,
-                    paramName: paramName ?? "",
-                    upperFirstFunctionName: upperFirst(name),
-                    upperFirstParamName:
-                        paramName == null ? "" : upperFirst(paramName),
-                };
-
-                const base = pattern.replace(
-                    /{{(\w+)}}/g,
-                    (match, key: string) => values[key] ?? match
-                );
-
-                const typeName = freshName(
-                    base,
-                    stableName == null ? new Set(usedNames) : usedNames
-                );
-                const indent =
-                    source.lines[target.loc.start.line - 1]?.match(
-                        /^\s*/
-                    )?.[0] ?? "";
-
-                const fix = (fixer: RuleFixer) => [
-                    fixer.insertTextBefore(
-                        target,
-                        `type ${typeName} = ${source.getText(
-                            type
-                        )};\n\n${indent}`
-                    ),
-                    fixer.replaceText(type, typeName),
-                ];
-
-                context.report({
-                    fix: stableName == null ? undefined : fix,
-                    messageId: "noInlineObjectType",
-                    node: type,
-                    suggest:
-                        stableName == null
-                            ? [
-                                  {
-                                      data: { typeName },
-                                      fix,
-                                      messageId: "extractNamedType",
-                                  },
-                              ]
-                            : undefined,
-                });
-            };
-
-            for (const param of node.params) {
-                const left = isAssignmentPattern(param) ? param.left : param;
-
-                const paramName = isIdentifier(left)
-                    ? left.name
+            for (const param of params) {
+                const paramName = isIdentifier(param)
+                    ? param.name
                     : freshName("params", parameterNames);
 
                 extract(
-                    "typeAnnotation" in left ? left.typeAnnotation : undefined,
-                    paramName
+                    "typeAnnotation" in param
+                        ? param.typeAnnotation
+                        : undefined,
+                    target,
+                    options.parameterTypeNamePattern ??
+                        "{{upperFirstFunctionName}}{{upperFirstParamName}}",
+                    {
+                        ...functionValues,
+                        paramName,
+                        upperFirstParamName: upperFirst(paramName),
+                    },
+                    fixable
                 );
             }
 
-            extract(node.returnType);
+            extract(
+                node.returnType,
+                target,
+                options.returnTypeNamePattern ??
+                    "{{upperFirstFunctionName}}Result",
+                { ...functionValues, paramName: "", upperFirstParamName: "" },
+                fixable
+            );
+        }
+
+        // Declarations are always fixable when canExtract passes: the
+        // insertion point is the enclosing statement, so the extracted type
+        // stays in scope for the declaration.
+        function checkDeclaration(
+            annotation: TSESTree.TSTypeAnnotation | undefined,
+            target: TSESTree.Node,
+            name: string
+        ) {
+            extract(
+                annotation,
+                target,
+                options.declarationTypeNamePattern ??
+                    "{{upperFirstDeclarationName}}",
+                {
+                    declarationName: name,
+                    upperFirstDeclarationName: upperFirst(name),
+                },
+                true
+            );
+        }
+
+        function checkVariableDeclarator(node: TSESTree.VariableDeclarator) {
+            if (!("typeAnnotation" in node.id)) {
+                return;
+            }
+
+            checkDeclaration(
+                node.id.typeAnnotation,
+                statementContainer(node),
+                first(declarationNames(node.id)) ?? "variable"
+            );
+        }
+
+        function memberName(
+            key:
+                | TSESTree.PropertyDefinition["key"]
+                | TSESTree.TSPropertySignature["key"]
+        ): string | undefined {
+            if (isIdentifier(key) || isPrivateIdentifier(key)) {
+                return key.name;
+            }
+
+            // Only identifier-shaped keys can name a type; numeric, hyphenated,
+            // and other non-identifier keys are skipped rather than reported.
+            if (
+                isLiteral(key) &&
+                isString(key.value) &&
+                /^[A-Za-z_$][\w$]*$/u.test(key.value)
+            ) {
+                return key.value;
+            }
+
+            return undefined;
+        }
+
+        function checkMember(
+            node:
+                | TSESTree.PropertyDefinition
+                | TSESTree.TSAbstractPropertyDefinition
+                | TSESTree.TSPropertySignature
+        ) {
+            // Interface properties only count inside an interface body;
+            // class fields are always in scope for extraction.
+            if (
+                node.computed ||
+                (isTSPropertySignature(node) && !isTSInterfaceBody(node.parent))
+            ) {
+                return;
+            }
+
+            const name = memberName(node.key);
+
+            if (name != null) {
+                checkDeclaration(
+                    node.typeAnnotation,
+                    statementContainer(node),
+                    name
+                );
+            }
         }
 
         return {
@@ -210,14 +300,21 @@ const noInlineObjectType = createRule<
             FunctionDeclaration: check,
             FunctionExpression: check,
             Program: collectBindings,
+            PropertyDefinition: checkMember,
+            TSAbstractPropertyDefinition: checkMember,
             TSDeclareFunction: check,
             TSEmptyBodyFunctionExpression: check,
             TSMethodSignature: check,
+            TSPropertySignature: checkMember,
+            VariableDeclarator: checkVariableDeclarator,
         };
     },
     defaultOptions: [{}],
     meta: {
-        docs: { description: "Name object types used in function signatures." },
+        docs: {
+            description:
+                "Name inline object types used in function signatures, variable declarations, class fields, and interface properties.",
+        },
         fixable: "code",
         hasSuggestions: true,
         messages: {
@@ -228,6 +325,11 @@ const noInlineObjectType = createRule<
             {
                 additionalProperties: false,
                 properties: {
+                    declarationTypeNamePattern: {
+                        description:
+                            "Pattern for the generated type name for inline object types on variable declarations, class fields, and interface properties. Supports {{declarationName}} and {{upperFirstDeclarationName}} placeholders.",
+                        type: "string",
+                    },
                     parameterTypeNamePattern: {
                         description:
                             "Pattern for the generated type name for inline parameter types. Supports {{functionName}}, {{upperFirstFunctionName}}, {{paramName}}, and {{upperFirstParamName}} placeholders.",
