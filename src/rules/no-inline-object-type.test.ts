@@ -920,6 +920,50 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
         {
             code: codeBlock`
                 class MyClass {
+                    #options: { id: string } = { id: "" };
+                }
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "should extract inline object type from a private class field",
+            output: codeBlock`
+                type Options = { id: string };
+
+                class MyClass {
+                    #options: Options = { id: "" };
+                }
+            `,
+        },
+        {
+            code: codeBlock`
+                interface MyInterface {
+                    "options": { id: string };
+                }
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "should extract inline object type from an identifier-shaped string-literal interface property",
+            output: codeBlock`
+                type Options = { id: string };
+
+                interface MyInterface {
+                    "options": Options;
+                }
+            `,
+        },
+        {
+            code: codeBlock`
+                function foo() {
+                    const result: { output: typeof later } = { output: later };
+                    const later = "";
+                    return result;
+                }
+            `,
+            errors: [{ messageId: "noInlineObjectType", suggestions: [] }],
+            name: "should report a variable type that references a later binding without moving it above the declaration",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                class MyClass {
                     options: { id: string } = { id: "" };
                 }
             `,

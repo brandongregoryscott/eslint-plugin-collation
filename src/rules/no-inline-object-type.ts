@@ -212,6 +212,9 @@ const noInlineObjectType = createRule<
             );
         }
 
+        // Declarations are always fixable when canExtract passes: the
+        // insertion point is the enclosing statement, so the extracted type
+        // stays in scope for the declaration.
         function checkDeclaration(
             annotation: TSESTree.TSTypeAnnotation | undefined,
             target: TSESTree.Node,
@@ -247,7 +250,7 @@ const noInlineObjectType = createRule<
                 | TSESTree.PropertyDefinition["key"]
                 | TSESTree.TSPropertySignature["key"]
         ): string | undefined {
-            if (isIdentifier(key)) {
+            if (isIdentifier(key) || key.type === "PrivateIdentifier") {
                 return key.name;
             }
 
