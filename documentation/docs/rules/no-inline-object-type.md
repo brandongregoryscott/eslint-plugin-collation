@@ -23,9 +23,9 @@ Pattern for the generated type name for inline parameter types. Supports the fol
 
 ### `declarationTypeNamePattern`
 
-Pattern for the generated type name for inline object types on variable declarations, class fields, and interface properties. Supports `{{variableName}}` and `{{upperFirstVariableName}}` placeholders.
+Pattern for the generated type name for inline object types on variable declarations, class fields, and interface properties. Supports `{{declarationName}}` and `{{upperFirstDeclarationName}}` placeholders.
 
-**Default:** `"{{upperFirstVariableName}}"`
+**Default:** `"{{upperFirstDeclarationName}}"`
 
 ### `returnTypeNamePattern`
 
@@ -214,4 +214,5 @@ function foo(options: FooOptions, config: FooConfig) {}
 -   Anonymous callbacks may get an editor suggestion that uses `callback` in the naming pattern.
 -   When a function has multiple inline object types (e.g., multiple parameters or both parameter and return type), each will be extracted separately. Running `eslint --fix` multiple times may be needed to fix all issues.
 -   The generated type is inserted directly above the statement containing the function.
+-   Inline object types that capture a class or interface type parameter, or a contextual `this`, are reported but not auto-fixed, since extracting them would move them out of scope.
 -   Using the parameter name in the type pattern (via `{{paramName}}` or `{{upperFirstParamName}}`) ensures unique type names when multiple parameters have inline object types.

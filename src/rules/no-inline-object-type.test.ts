@@ -744,9 +744,9 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
             errors: [{ messageId: "noInlineObjectType" }],
             name: "should extract inline object type from a destructured variable declaration",
             output: codeBlock`
-                type Variable = { id: string };
+                type Id = { id: string };
 
-                const { id }: Variable = { id: "" };
+                const { id }: Id = { id: "" };
             `,
         },
         {
@@ -773,7 +773,9 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
             `,
             errors: [{ messageId: "noInlineObjectType" }],
             name: "should use custom declaration type name pattern",
-            options: [{ declarationTypeNamePattern: "{{variableName}}Type" }],
+            options: [
+                { declarationTypeNamePattern: "{{declarationName}}Type" },
+            ],
             output: codeBlock`
                 type configType = { enabled: boolean };
 
@@ -835,6 +837,102 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
 
                 interface MyInterface {
                     options: Options;
+                }
+            `,
+        },
+        {
+            code: codeBlock`
+                class C<T> {
+                    value: { item: T } = { item: null as T };
+                }
+            `,
+            errors: [{ messageId: "noInlineObjectType", suggestions: [] }],
+            name: "should report a generic class field without moving its type parameter out of the class",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                interface I<T> {
+                    value: { item: T };
+                }
+            `,
+            errors: [{ messageId: "noInlineObjectType", suggestions: [] }],
+            name: "should report a generic interface property without moving its type parameter out of the interface",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                const a: { id: string } = { id: "" }, b: { enabled: boolean } = { enabled: true };
+            `,
+            errors: [
+                { messageId: "noInlineObjectType" },
+                { messageId: "noInlineObjectType" },
+            ],
+            name: "should extract inline object types from multiple declarators in one statement",
+            output: [
+                codeBlock`
+                    type A = { id: string };
+
+                    const a: A = { id: "" }, b: { enabled: boolean } = { enabled: true };
+                `,
+                codeBlock`
+                    type A = { id: string };
+
+                    type B = { enabled: boolean };
+
+                    const a: A = { id: "" }, b: B = { enabled: true };
+                `,
+            ],
+        },
+        {
+            code: codeBlock`
+                class MyClass {
+                    static options: { id: string } = { id: "" };
+                    declare config: { enabled: boolean };
+                }
+            `,
+            errors: [
+                { messageId: "noInlineObjectType" },
+                { messageId: "noInlineObjectType" },
+            ],
+            name: "should extract inline object types from static and declare class fields",
+            output: [
+                codeBlock`
+                    type Options = { id: string };
+
+                    class MyClass {
+                        static options: Options = { id: "" };
+                        declare config: { enabled: boolean };
+                    }
+                `,
+                codeBlock`
+                    type Options = { id: string };
+
+                    type Config = { enabled: boolean };
+
+                    class MyClass {
+                        static options: Options = { id: "" };
+                        declare config: Config;
+                    }
+                `,
+            ],
+        },
+        {
+            code: codeBlock`
+                class MyClass {
+                    options: { id: string } = { id: "" };
+                }
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "should use custom declaration type name pattern for a class field",
+            options: [
+                { declarationTypeNamePattern: "{{declarationName}}Type" },
+            ],
+            output: codeBlock`
+                type optionsType = { id: string };
+
+                class MyClass {
+                    options: optionsType = { id: "" };
                 }
             `,
         },
@@ -938,6 +1036,24 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
                 const count: number = 1;
             `,
             name: "should not report errors for a variable with a primitive type",
+        },
+        {
+            code: codeBlock`
+                interface MyInterface {
+                    [key]: { id: string };
+                }
+            `,
+            name: "should not report errors for a computed interface property",
+        },
+        {
+            code: codeBlock`
+                interface MyInterface {
+                    "my-key": { id: string };
+                    "123abc": { id: string };
+                    0: { id: string };
+                }
+            `,
+            name: "should not report errors for non-identifier interface property keys",
         },
     ],
 });

@@ -1,10 +1,12 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { RuleFixer, Scope } from "@typescript-eslint/utils/ts-eslint";
+import first from "lodash/first";
 import isString from "lodash/isString";
 import upperFirst from "lodash/upperFirst";
 import type { FunctionNode } from "../utils/ast";
 import { RuleName } from "../enums/rule-name";
 import {
+    declarationNames,
     descendants,
     freshName,
     functionName,
@@ -219,10 +221,10 @@ const noInlineObjectType = createRule<
                 annotation,
                 target,
                 options.declarationTypeNamePattern ??
-                    "{{upperFirstVariableName}}",
+                    "{{upperFirstDeclarationName}}",
                 {
-                    upperFirstVariableName: upperFirst(name),
-                    variableName: name,
+                    declarationName: name,
+                    upperFirstDeclarationName: upperFirst(name),
                 },
                 true
             );
@@ -236,7 +238,7 @@ const noInlineObjectType = createRule<
             checkDeclaration(
                 node.id.typeAnnotation,
                 statementContainer(node),
-                isIdentifier(node.id) ? node.id.name : "variable"
+                first(declarationNames(node.id)) ?? "variable"
             );
         }
 
@@ -249,7 +251,13 @@ const noInlineObjectType = createRule<
                 return key.name;
             }
 
-            if (key.type === "Literal" && isString(key.value)) {
+            // Only identifier-shaped keys can name a type; numeric, hyphenated,
+            // and other non-identifier keys are skipped rather than reported.
+            if (
+                key.type === "Literal" &&
+                isString(key.value) &&
+                /^[A-Za-z_$][\w$]*$/u.test(key.value)
+            ) {
                 return key.value;
             }
 
@@ -279,7 +287,7 @@ const noInlineObjectType = createRule<
         }
 
         function checkPropertySignature(node: TSESTree.TSPropertySignature) {
-            if (node.parent?.type !== "TSInterfaceBody") {
+            if (node.computed || node.parent?.type !== "TSInterfaceBody") {
                 return;
             }
 
@@ -328,7 +336,7 @@ const noInlineObjectType = createRule<
                 properties: {
                     declarationTypeNamePattern: {
                         description:
-                            "Pattern for the generated type name for inline object types on variable declarations, class fields, and interface properties. Supports {{variableName}} and {{upperFirstVariableName}} placeholders.",
+                            "Pattern for the generated type name for inline object types on variable declarations, class fields, and interface properties. Supports {{declarationName}} and {{upperFirstDeclarationName}} placeholders.",
                         type: "string",
                     },
                     parameterTypeNamePattern: {
