@@ -1,5 +1,4 @@
 import type { TSESTree } from "@typescript-eslint/utils";
-import type { Scope } from "@typescript-eslint/utils/ts-eslint";
 import { AST_NODE_TYPES, AST_TOKEN_TYPES } from "@typescript-eslint/utils";
 
 function isArrayExpression(
@@ -161,18 +160,6 @@ function isImportSpecifier(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.ImportSpecifier {
     return node?.type === AST_NODE_TYPES.ImportSpecifier;
-}
-
-function isImportBindingDefinition(
-    definition: null | Scope.Definition | undefined
-): definition is Scope.Definitions.ImportBindingDefinition {
-    return definition?.type === "ImportBinding";
-}
-
-function isParameterDefinition(
-    definition: null | Scope.Definition | undefined
-): definition is Scope.Definitions.ParameterDefinition {
-    return definition?.type === "Parameter";
 }
 
 function isJSXClosingElement(
@@ -534,7 +521,6 @@ export {
     isFunctionDeclaration,
     isFunctionExpression,
     isIdentifier,
-    isImportBindingDefinition,
     isImportDeclaration,
     isImportDefaultSpecifier,
     isImportNamespaceSpecifier,
@@ -554,7 +540,6 @@ export {
     isNewExpression,
     isObjectExpression,
     isObjectPattern,
-    isParameterDefinition,
     isPrivateIdentifier,
     isProgram,
     isProperty,

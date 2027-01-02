@@ -11,14 +11,12 @@ import {
     isChainExpression,
     isFunctionExpression,
     isIdentifier,
-    isImportBindingDefinition,
     isJSXAttribute,
     isJSXExpressionContainer,
     isJSXIdentifier,
     isLiteral,
     isMemberExpression,
     isObjectPattern,
-    isParameterDefinition,
     isProperty,
     isThisExpression,
     isVariableDeclarator,
@@ -58,7 +56,9 @@ const preferNamedHandler = createRule({
                 identifier
             );
 
-            return variable?.defs.some(isParameterDefinition) ?? false;
+            return (
+                variable?.defs.some((def) => def.type === "Parameter") ?? false
+            );
         }
 
         function isPropsAccess(node: TSESTree.Node): boolean {
@@ -112,7 +112,9 @@ const preferNamedHandler = createRule({
                     return false;
                 }
 
-                const def = variable.defs.find(isParameterDefinition);
+                const def = variable.defs.find(
+                    (item) => item.type === "Parameter"
+                );
 
                 if (def != null) {
                     return true;
@@ -261,7 +263,7 @@ const preferNamedHandler = createRule({
             if (
                 variable == null ||
                 isEmpty(variable.defs) ||
-                variable.defs.some(isImportBindingDefinition) ||
+                variable.defs.some((def) => def.type === "ImportBinding") ||
                 nameIsTaken(
                     sourceCode.getScope(expression),
                     handlerName,
