@@ -29,3 +29,5 @@ Destructured prop pass-throughs are allowed.
 ```tsx
 const View = ({ onClick }) => <button onClick={onClick} />;
 ```
+
+Accessing a handler through `props.onClick` or `this.props.onClick` is reported instead, so it can be destructured. Imports and unresolved globals are reported without a fix.
