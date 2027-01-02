@@ -16,8 +16,11 @@ import {
     isAssignmentPattern,
     isCallExpression,
     isIdentifier,
+    isLiteral,
+    isPrivateIdentifier,
     isProperty,
     isThisExpression,
+    isTSInterfaceBody,
     isTSThisType,
     isTSTypeLiteral,
 } from "../utils/node-utils";
@@ -250,14 +253,14 @@ const noInlineObjectType = createRule<
                 | TSESTree.PropertyDefinition["key"]
                 | TSESTree.TSPropertySignature["key"]
         ): string | undefined {
-            if (isIdentifier(key) || key.type === "PrivateIdentifier") {
+            if (isIdentifier(key) || isPrivateIdentifier(key)) {
                 return key.name;
             }
 
             // Only identifier-shaped keys can name a type; numeric, hyphenated,
             // and other non-identifier keys are skipped rather than reported.
             if (
-                key.type === "Literal" &&
+                isLiteral(key) &&
                 isString(key.value) &&
                 /^[A-Za-z_$][\w$]*$/u.test(key.value)
             ) {
@@ -290,7 +293,7 @@ const noInlineObjectType = createRule<
         }
 
         function checkPropertySignature(node: TSESTree.TSPropertySignature) {
-            if (node.computed || node.parent?.type !== "TSInterfaceBody") {
+            if (node.computed || !isTSInterfaceBody(node.parent)) {
                 return;
             }
 

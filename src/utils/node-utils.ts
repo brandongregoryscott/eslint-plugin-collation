@@ -379,6 +379,12 @@ function isTSInterfaceDeclaration(
     return node?.type === AST_NODE_TYPES.TSInterfaceDeclaration;
 }
 
+function isTSInterfaceBody(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSInterfaceBody {
+    return node?.type === AST_NODE_TYPES.TSInterfaceBody;
+}
+
 function isTSMethodSignature(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSMethodSignature {
@@ -541,6 +547,7 @@ export {
     isTSExpressionWrapper,
     isTSImportEqualsDeclaration,
     isTSInstantiationExpression,
+    isTSInterfaceBody,
     isTSInterfaceDeclaration,
     isTSMethodSignature,
     isTSModuleBlock,
