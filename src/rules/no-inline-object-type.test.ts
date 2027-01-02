@@ -103,7 +103,7 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
                 function createMocks<Output>() {
                     type RenderParams = { output: Output };
 
-                    return {
+                return {
                         render: vi.fn(({ output }: RenderParams) => output),
                     };
                 }
@@ -762,7 +762,7 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
                 function create<Output>() {
                     type Result = { output: Output };
 
-                    const result: Result = { output: null as Output };
+                const result: Result = { output: null as Output };
                     return result;
                 }
             `,
@@ -963,7 +963,7 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
                 function foo() {
                     type Result = { output: typeof later };
 
-                    const result: Result = { output: later };
+                const result: Result = { output: later };
                     const later = "";
                     return result;
                 }

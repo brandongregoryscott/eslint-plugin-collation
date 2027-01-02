@@ -137,14 +137,13 @@ const noInlineObjectType = createRule<
                 base,
                 fixable ? usedNames : new Set(usedNames)
             );
-            const indent =
-                source.lines[target.loc.start.line - 1]?.match(/^\s*/)?.[0] ??
-                "";
+            // Indentation is left to the formatter; the inserted type and
+            // the target statement may land at column 0 until then.
 
             const fix = (fixer: RuleFixer) => [
                 fixer.insertTextBefore(
                     target,
-                    `type ${typeName} = ${source.getText(type)};\n\n${indent}`
+                    `type ${typeName} = ${source.getText(type)};\n\n`
                 ),
                 fixer.replaceText(type, typeName),
             ];
