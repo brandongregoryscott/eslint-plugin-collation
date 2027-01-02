@@ -14,6 +14,7 @@ enum RuleName {
     PreferConditionalRender = "prefer-conditional-render",
     PreferImport = "prefer-import",
     PreferLodash = "prefer-lodash",
+    PreferNamedHandler = "prefer-named-handler",
     PreferNativePrivateSyntax = "prefer-native-private-syntax",
     SingleComponentPerModule = "single-component-per-module",
     SortDependencyList = "sort-dependency-list",
