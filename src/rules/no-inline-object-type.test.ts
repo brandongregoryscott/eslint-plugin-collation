@@ -725,6 +725,119 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
                 `,
             ],
         },
+        {
+            code: codeBlock`
+                const config: { enabled: boolean } = { enabled: true };
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "should extract inline object type from a variable declaration",
+            output: codeBlock`
+                type Config = { enabled: boolean };
+
+                const config: Config = { enabled: true };
+            `,
+        },
+        {
+            code: codeBlock`
+                const { id }: { id: string } = { id: "" };
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "should extract inline object type from a destructured variable declaration",
+            output: codeBlock`
+                type Variable = { id: string };
+
+                const { id }: Variable = { id: "" };
+            `,
+        },
+        {
+            code: codeBlock`
+                function create<Output>() {
+                    const result: { output: Output } = { output: null as Output };
+                    return result;
+                }
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "should extract a variable type that uses the enclosing type parameter",
+            output: codeBlock`
+                function create<Output>() {
+                    type Result = { output: Output };
+
+                    const result: Result = { output: null as Output };
+                    return result;
+                }
+            `,
+        },
+        {
+            code: codeBlock`
+                const config: { enabled: boolean } = { enabled: true };
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "should use custom declaration type name pattern",
+            options: [{ declarationTypeNamePattern: "{{variableName}}Type" }],
+            output: codeBlock`
+                type configType = { enabled: boolean };
+
+                const config: configType = { enabled: true };
+            `,
+        },
+        {
+            code: codeBlock`
+                class MyClass {
+                    options: { id: string } = { id: "" };
+                }
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "should extract inline object type from a class field",
+            output: codeBlock`
+                type Options = { id: string };
+
+                class MyClass {
+                    options: Options = { id: "" };
+                }
+            `,
+        },
+        {
+            code: codeBlock`
+                abstract class MyClass {
+                    abstract options: { id: string };
+                }
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "should extract inline object type from an abstract class field",
+            output: codeBlock`
+                type Options = { id: string };
+
+                abstract class MyClass {
+                    abstract options: Options;
+                }
+            `,
+        },
+        {
+            code: codeBlock`
+                class MyClass {
+                    options: { builder: this } = { builder: this };
+                }
+            `,
+            errors: [{ messageId: "noInlineObjectType", suggestions: [] }],
+            name: "should report a class field with a contextual this type without moving it out of the class",
+            output: null,
+        },
+        {
+            code: codeBlock`
+                interface MyInterface {
+                    options: { id: string };
+                }
+            `,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "should extract inline object type from an interface property",
+            output: codeBlock`
+                type Options = { id: string };
+
+                interface MyInterface {
+                    options: Options;
+                }
+            `,
+        },
     ],
     valid: [
         {
@@ -798,6 +911,33 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
                 }
             `,
             name: "should not report errors for class methods using type references as return type",
+        },
+        {
+            code: codeBlock`
+                type Config = { enabled: boolean };
+                const config: Config = { enabled: true };
+            `,
+            name: "should not report errors for a variable using a named type alias",
+        },
+        {
+            code: codeBlock`
+                type Config = { nested: { id: string } };
+            `,
+            name: "should not report errors for nested object types inside a named type alias",
+        },
+        {
+            code: codeBlock`
+                class MyClass {
+                    [key]: { id: string };
+                }
+            `,
+            name: "should not report errors for a computed class field key",
+        },
+        {
+            code: codeBlock`
+                const count: number = 1;
+            `,
+            name: "should not report errors for a variable with a primitive type",
         },
     ],
 });

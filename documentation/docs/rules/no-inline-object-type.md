@@ -6,7 +6,7 @@
 
 ## Description
 
-Enforces extracting inline object types from function parameters and return types into named type aliases.
+Enforces extracting inline object types from function parameters and return types, variable declarations, class fields, and interface properties into named type aliases.
 
 ## Options
 
@@ -20,6 +20,12 @@ Pattern for the generated type name for inline parameter types. Supports the fol
 -   `{{upperFirstParamName}}` - The parameter name with the first letter capitalized
 
 **Default:** `"{{upperFirstFunctionName}}{{upperFirstParamName}}"`
+
+### `declarationTypeNamePattern`
+
+Pattern for the generated type name for inline object types on variable declarations, class fields, and interface properties. Supports `{{variableName}}` and `{{upperFirstVariableName}}` placeholders.
+
+**Default:** `"{{upperFirstVariableName}}"`
 
 ### `returnTypeNamePattern`
 
@@ -149,6 +155,40 @@ type DoSomethingOptions = { id: string };
 
 class MyClass {
     doSomething(options: DoSomethingOptions) {}
+}
+```
+
+### Variable declarations, class fields, and interface properties
+
+```ts
+const config: { enabled: boolean } = { enabled: true };
+
+class MyClass {
+    options: { id: string } = { id: "" };
+}
+
+interface MyInterface {
+    options: { id: string };
+}
+```
+
+will be transformed to:
+
+```ts
+type Config = { enabled: boolean };
+
+const config: Config = { enabled: true };
+
+type Options = { id: string };
+
+class MyClass {
+    options: Options = { id: "" };
+}
+
+type Options2 = { id: string };
+
+interface MyInterface {
+    options: Options2;
 }
 ```
 
