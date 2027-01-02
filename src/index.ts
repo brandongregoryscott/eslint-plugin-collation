@@ -17,6 +17,7 @@ import { noJsxReturningHelpers } from "./rules/no-jsx-returning-helpers";
 import { preferConditionalRender } from "./rules/prefer-conditional-render";
 import { preferImport } from "./rules/prefer-import";
 import { preferLodash, PREFER_LODASH_METHODS } from "./rules/prefer-lodash";
+import { preferNamedHandler } from "./rules/prefer-named-handler";
 import { preferNativePrivateSyntax } from "./rules/prefer-native-private-syntax";
 import { singleComponentPerModule } from "./rules/single-component-per-module";
 import { sortDependencyList } from "./rules/sort-dependency-list";
@@ -86,6 +87,7 @@ const rules = {
     [RuleName.PreferConditionalRender]: preferConditionalRender,
     [RuleName.PreferImport]: preferImport,
     [RuleName.PreferLodash]: preferLodash,
+    [RuleName.PreferNamedHandler]: preferNamedHandler,
     [RuleName.PreferNativePrivateSyntax]: preferNativePrivateSyntax,
     [RuleName.SingleComponentPerModule]: singleComponentPerModule,
     [RuleName.SortDependencyList]: sortDependencyList,
@@ -120,6 +122,7 @@ function recommendedRules(severity: "error" | "warn"): FlatConfig.Rules {
         "collation/no-inline-object-type": severity,
         "collation/no-jsx-returning-helpers": severity,
         "collation/prefer-conditional-render": severity,
+        "collation/prefer-named-handler": severity,
         "collation/prefer-native-private-syntax": severity,
         "collation/single-component-per-module": severity,
         "collation/sort-dependency-list": severity,

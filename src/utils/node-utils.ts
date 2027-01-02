@@ -168,6 +168,12 @@ function isJSXClosingElement(
     return node?.type === AST_NODE_TYPES.JSXClosingElement;
 }
 
+function isJSXAttribute(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.JSXAttribute {
+    return node?.type === AST_NODE_TYPES.JSXAttribute;
+}
+
 function isJSXElement(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.JSXElement {
@@ -519,6 +525,7 @@ export {
     isImportDefaultSpecifier,
     isImportNamespaceSpecifier,
     isImportSpecifier,
+    isJSXAttribute,
     isJSXClosingElement,
     isJSXElement,
     isJSXExpressionContainer,
