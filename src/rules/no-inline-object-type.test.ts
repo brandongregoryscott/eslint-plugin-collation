@@ -957,9 +957,17 @@ ruleTester.run("noInlineObjectType", noInlineObjectType, {
                     return result;
                 }
             `,
-            errors: [{ messageId: "noInlineObjectType", suggestions: [] }],
-            name: "should report a variable type that references a later binding without moving it above the declaration",
-            output: null,
+            errors: [{ messageId: "noInlineObjectType" }],
+            name: "should extract a variable type that references a later binding via typeof",
+            output: codeBlock`
+                function foo() {
+                    type Result = { output: typeof later };
+
+                    const result: Result = { output: later };
+                    const later = "";
+                    return result;
+                }
+            `,
         },
         {
             code: codeBlock`
