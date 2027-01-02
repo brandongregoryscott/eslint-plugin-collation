@@ -21,6 +21,7 @@ import {
     isProperty,
     isThisExpression,
     isTSInterfaceBody,
+    isTSPropertySignature,
     isTSThisType,
     isTSTypeLiteral,
 } from "../utils/node-utils";
@@ -167,31 +168,30 @@ const noInlineObjectType = createRule<
         function check(node: FunctionNode) {
             const stableName = signatureName(node);
             const target = statementContainer(node);
-
+            const fixable = stableName != null;
+            const fallback = stableName ?? "callback";
+            const functionValues = {
+                functionName: fallback,
+                upperFirstFunctionName: upperFirst(fallback),
+            };
+            const params = node.params.map((param) =>
+                isAssignmentPattern(param) ? param.left : param
+            );
             const parameterNames = new Set(
-                node.params.flatMap((param) => {
-                    const left = isAssignmentPattern(param)
-                        ? param.left
-                        : param;
-
-                    return isIdentifier(left) ? [left.name] : [];
-                })
+                params.flatMap((param) =>
+                    isIdentifier(param) ? [param.name] : []
+                )
             );
 
-            const functionValues = {
-                functionName: stableName ?? "callback",
-                upperFirstFunctionName: upperFirst(stableName ?? "callback"),
-            };
-
-            for (const param of node.params) {
-                const left = isAssignmentPattern(param) ? param.left : param;
-
-                const paramName = isIdentifier(left)
-                    ? left.name
+            for (const param of params) {
+                const paramName = isIdentifier(param)
+                    ? param.name
                     : freshName("params", parameterNames);
 
                 extract(
-                    "typeAnnotation" in left ? left.typeAnnotation : undefined,
+                    "typeAnnotation" in param
+                        ? param.typeAnnotation
+                        : undefined,
                     target,
                     options.parameterTypeNamePattern ??
                         "{{upperFirstFunctionName}}{{upperFirstParamName}}",
@@ -200,7 +200,7 @@ const noInlineObjectType = createRule<
                         paramName,
                         upperFirstParamName: upperFirst(paramName),
                     },
-                    stableName != null
+                    fixable
                 );
             }
 
@@ -210,7 +210,7 @@ const noInlineObjectType = createRule<
                 options.returnTypeNamePattern ??
                     "{{upperFirstFunctionName}}Result",
                 { ...functionValues, paramName: "", upperFirstParamName: "" },
-                stableName != null
+                fixable
             );
         }
 
@@ -269,44 +269,30 @@ const noInlineObjectType = createRule<
             return undefined;
         }
 
-        function checkPropertyDefinition(
+        function checkMember(
             node:
                 | TSESTree.PropertyDefinition
                 | TSESTree.TSAbstractPropertyDefinition
+                | TSESTree.TSPropertySignature
         ) {
-            if (node.computed) {
+            // Interface properties only count inside an interface body;
+            // class fields are always in scope for extraction.
+            if (
+                node.computed ||
+                (isTSPropertySignature(node) && !isTSInterfaceBody(node.parent))
+            ) {
                 return;
             }
 
             const name = memberName(node.key);
 
-            if (name == null) {
-                return;
+            if (name != null) {
+                checkDeclaration(
+                    node.typeAnnotation,
+                    statementContainer(node),
+                    name
+                );
             }
-
-            checkDeclaration(
-                node.typeAnnotation,
-                statementContainer(node),
-                name
-            );
-        }
-
-        function checkPropertySignature(node: TSESTree.TSPropertySignature) {
-            if (node.computed || !isTSInterfaceBody(node.parent)) {
-                return;
-            }
-
-            const name = memberName(node.key);
-
-            if (name == null) {
-                return;
-            }
-
-            checkDeclaration(
-                node.typeAnnotation,
-                statementContainer(node),
-                name
-            );
         }
 
         return {
@@ -314,12 +300,12 @@ const noInlineObjectType = createRule<
             FunctionDeclaration: check,
             FunctionExpression: check,
             Program: collectBindings,
-            PropertyDefinition: checkPropertyDefinition,
-            TSAbstractPropertyDefinition: checkPropertyDefinition,
+            PropertyDefinition: checkMember,
+            TSAbstractPropertyDefinition: checkMember,
             TSDeclareFunction: check,
             TSEmptyBodyFunctionExpression: check,
             TSMethodSignature: check,
-            TSPropertySignature: checkPropertySignature,
+            TSPropertySignature: checkMember,
             VariableDeclarator: checkVariableDeclarator,
         };
     },

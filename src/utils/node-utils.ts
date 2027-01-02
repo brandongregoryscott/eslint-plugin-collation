@@ -415,6 +415,12 @@ function isTSParameterProperty(
     return node?.type === AST_NODE_TYPES.TSParameterProperty;
 }
 
+function isTSPropertySignature(
+    node: null | TSESTree.Node | undefined
+): node is TSESTree.TSPropertySignature {
+    return node?.type === AST_NODE_TYPES.TSPropertySignature;
+}
+
 function isTSQualifiedName(
     node: null | TSESTree.Node | undefined
 ): node is TSESTree.TSQualifiedName {
@@ -554,6 +560,7 @@ export {
     isTSNamespaceExportDeclaration,
     isTSNonNullExpression,
     isTSParameterProperty,
+    isTSPropertySignature,
     isTSQualifiedName,
     isTSSatisfiesExpression,
     isTSThisType,
